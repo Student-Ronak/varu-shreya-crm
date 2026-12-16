@@ -1,9 +1,11 @@
+
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  // Existing Next.js configuration
   cacheComponents: true,
   partialPrefetching: true,
+
   turbopack: {
     rules: {
       "*.css": {
@@ -11,6 +13,17 @@ const nextConfig: NextConfig = {
         as: "*.css",
       },
     },
+  },
+
+  // Proxy requests through Vercel
+  async rewrites() {
+    return [
+      {
+        source: "/backend-api/:path*",
+        destination:
+          "https://varu-shreya-api.onrender.com/:path*",
+      },
+    ];
   },
 };
 
