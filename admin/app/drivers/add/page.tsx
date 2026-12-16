@@ -1,0 +1,514 @@
+"use client";
+
+import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
+
+import Link from "next/link";
+import Image from "next/image";
+import { useRouter } from "next/navigation";
+
+import {
+  ArrowLeft,
+  Camera,
+  Save,
+  UserRound,
+  X,
+  AlertCircle,
+  Loader2,
+} from "lucide-react";
+
+import AdminShell from "@/components/AdminShell";
+import { useAuth } from "@/context/AuthContext";
+import { api } from "@/lib/api";
+
+// ============================================
+// FORM TYPE
+// ============================================
+
+type DriverForm = {
+  name: string;
+  phone: string;
+  alternate_phone: string;
+  email: string;
+  licence_number: string;
+};
+
+const initialForm: DriverForm = {
+  name: "",
+  phone: "",
+  alternate_phone: "",
+  email: "",
+  licence_number: "",
+};
+
+// ============================================
+// ADD DRIVER CONTENT
+// ============================================
+
+function AddDriverContent() {
+  const router = useRouter();
+  const { can } = useAuth();
+
+  const allowed = can("drivers", "can_add");
+
+  const [form, setForm] = useState<DriverForm>(initialForm);
+
+  const [photo, setPhoto] = useState<File | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
+
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  // ============================================
+  // PHOTO PREVIEW
+  // ============================================
+
+  useEffect(() => {
+    if (!photo) {
+      setPreview(null);
+      return;
+    }
+
+    const objectUrl = URL.createObjectURL(photo);
+    setPreview(objectUrl);
+
+    return () => URL.revokeObjectURL(objectUrl);
+  }, [photo]);
+
+  // ============================================
+  // INPUT CHANGE
+  // ============================================
+
+  function handleChange(event: ChangeEvent<HTMLInputElement>) {
+    const { name, value } = event.target;
+
+    setForm((prev) => ({
+      ...prev,
+      [name]: value,
+    }));
+  }
+
+  // ============================================
+  // PHOTO CHANGE
+  // ============================================
+
+  function handlePhotoChange(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+
+    if (!file) return;
+
+    const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
+
+    if (!allowedTypes.includes(file.type)) {
+      setError("Only JPG, PNG and WEBP photos are allowed.");
+      event.target.value = "";
+      return;
+    }
+
+    if (file.size > 2 * 1024 * 1024) {
+      setError("Photo size must be less than 2 MB.");
+      event.target.value = "";
+      return;
+    }
+
+    setPhoto(file);
+    setError("");
+  }
+
+  // ============================================
+  // SUBMIT
+  // ============================================
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    if (!allowed || saving) return;
+
+    setError("");
+
+    const name = form.name.trim();
+    const phone = form.phone.trim();
+    const alternatePhone = form.alternate_phone.trim();
+    const email = form.email.trim();
+    const licenceNumber = form.licence_number.trim();
+
+    if (!name) {
+      setError("Driver name is required.");
+      return;
+    }
+
+    if (!/^[6-9]\d{9}$/.test(phone)) {
+      setError("Enter a valid 10-digit mobile number.");
+      return;
+    }
+
+    if (alternatePhone && !/^[6-9]\d{9}$/.test(alternatePhone)) {
+      setError("Enter a valid alternate mobile number.");
+      return;
+    }
+
+    if (!licenceNumber) {
+      setError("Licence number is required.");
+      return;
+    }
+
+    const formData = new FormData();
+
+    formData.append("name", name);
+    formData.append("phone", phone);
+    formData.append("alternate_phone", alternatePhone);
+    formData.append("email", email);
+    formData.append("licence_number", licenceNumber);
+
+    if (photo) {
+      formData.append("photo", photo);
+    }
+
+    try {
+      setSaving(true);
+
+      const response = await api<{ success?: boolean; message?: string }>(
+        "/api/drivers",
+        { method: "POST", body: formData },
+      );
+
+      if (response?.success === false) {
+        throw new Error(response.message || "Unable to add driver.");
+      }
+
+      // Clear the form before returning to the list, including the photo input.
+      setForm({ ...initialForm });
+      setPhoto(null);
+      setError("");
+      const photoInput = document.getElementById("driverPhoto") as HTMLInputElement | null;
+      if (photoInput) photoInput.value = "";
+
+      // Notify an already-mounted list and mark the next list visit as stale.
+      sessionStorage.setItem("drivers:list:needs-refresh", "1");
+      window.dispatchEvent(new Event("drivers:list:invalidate"));
+      router.replace("/drivers");
+      router.refresh();
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Unable to add driver. Please try again.",
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  // ============================================
+  // UI
+  // ============================================
+
+  return (
+    <div className="mx-auto w-full max-w-5xl space-y-5">
+      {/* PAGE HEADER */}
+
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <Link
+            href="/drivers"
+            className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50"
+          >
+            <ArrowLeft size={19} />
+          </Link>
+
+          <div>
+            <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
+              Add New Driver
+            </h1>
+
+            <p className="mt-1 text-sm text-slate-500">
+              Enter driver details to create a new record.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {!allowed ? (
+        <div className="rounded-xl border border-red-200 bg-red-50 p-5 text-sm text-red-700">
+          You do not have permission to add drivers.
+        </div>
+      ) : (
+        <form
+          onSubmit={handleSubmit}
+          className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
+        >
+          {/* FORM HEADER */}
+
+          <div className="border-b border-slate-100 px-5 py-4 sm:px-7">
+            <h2 className="text-base font-semibold text-slate-900">
+              Driver Details
+            </h2>
+
+            <p className="mt-1 text-xs text-slate-500">
+              Fields marked with * are required.
+            </p>
+          </div>
+
+          <div className="space-y-7 p-5 sm:p-7">
+            {/* ERROR */}
+
+            {error && (
+              <div
+                role="alert"
+                className="flex items-start gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+              >
+                <AlertCircle size={18} className="mt-0.5 shrink-0" />
+
+                <span className="flex-1">{error}</span>
+
+                <button
+                  type="button"
+                  onClick={() => setError("")}
+                  aria-label="Dismiss error"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+            )}
+
+            {/* PHOTO UPLOAD */}
+
+            <div>
+              <label className="mb-3 block text-sm font-semibold text-slate-700">
+                Driver Photo
+                <span className="ml-2 text-xs font-normal text-slate-400">
+                  (Optional)
+                </span>
+              </label>
+
+              <div className="flex flex-wrap items-center gap-5">
+                {/* PHOTO */}
+
+                <div className="relative flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-dashed border-slate-300 bg-slate-50">
+                  {preview ? (
+                    <Image
+                      src={preview}
+                      alt="Driver photo preview"
+                      fill
+                      unoptimized
+                      className="object-cover"
+                    />
+                  ) : (
+                    <UserRound
+                      size={39}
+                      strokeWidth={1.4}
+                      className="text-slate-400"
+                    />
+                  )}
+                </div>
+
+                {/* UPLOAD BUTTON */}
+
+                <div className="space-y-2">
+                  <label
+                    htmlFor="driverPhoto"
+                    className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+                  >
+                    <Camera size={17} />
+
+                    {photo ? "Change Photo" : "Upload Photo"}
+                  </label>
+
+                  <input
+                    id="driverPhoto"
+                    name="photo"
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={handlePhotoChange}
+                    className="hidden"
+                  />
+
+                  <p className="text-xs text-slate-400">
+                    JPG, PNG or WEBP. Max size 2 MB.
+                  </p>
+
+                  {photo && (
+                    <button
+                      type="button"
+                      onClick={() => setPhoto(null)}
+                      className="flex items-center gap-1 text-xs font-medium text-red-600 hover:text-red-700"
+                    >
+                      <X size={13} />
+                      Remove Photo
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div className="border-t border-slate-100" />
+
+            {/* INPUT FIELDS */}
+
+            <div className="grid grid-cols-1 gap-x-6 gap-y-5 md:grid-cols-2">
+              {/* DRIVER NAME */}
+
+              <div className="space-y-2">
+                <label
+                  htmlFor="driverName"
+                  className="block text-sm font-semibold text-slate-700"
+                >
+                  Driver Name
+                  <span className="ml-1 text-red-500">*</span>
+                </label>
+
+                <input
+                  id="driverName"
+                  name="name"
+                  value={form.name}
+                  onChange={handleChange}
+                  placeholder="Enter driver name"
+                  autoComplete="name"
+                  required
+                  maxLength={150}
+                  className="h-11 w-full rounded-lg border border-slate-200 bg-white px-3.5 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/10"
+                />
+              </div>
+
+              {/* PHONE NUMBER */}
+
+              <div className="space-y-2">
+                <label
+                  htmlFor="driverPhone"
+                  className="block text-sm font-semibold text-slate-700"
+                >
+                  Phone Number
+                  <span className="ml-1 text-red-500">*</span>
+                </label>
+
+                <input
+                  id="driverPhone"
+                  name="phone"
+                  type="tel"
+                  inputMode="numeric"
+                  value={form.phone}
+                  onChange={handleChange}
+                  placeholder="Enter 10-digit mobile number"
+                  required
+                  maxLength={10}
+                  className="h-11 w-full rounded-lg border border-slate-200 bg-white px-3.5 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/10"
+                />
+              </div>
+
+              {/* ALTERNATE NUMBER */}
+
+              <div className="space-y-2">
+                <label
+                  htmlFor="alternatePhone"
+                  className="block text-sm font-semibold text-slate-700"
+                >
+                  Alternate Number
+                  <span className="ml-2 text-xs font-normal text-slate-400">
+                    (Optional)
+                  </span>
+                </label>
+
+                <input
+                  id="alternatePhone"
+                  name="alternate_phone"
+                  type="tel"
+                  inputMode="numeric"
+                  value={form.alternate_phone}
+                  onChange={handleChange}
+                  placeholder="Enter alternate number"
+                  maxLength={10}
+                  className="h-11 w-full rounded-lg border border-slate-200 bg-white px-3.5 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/10"
+                />
+              </div>
+
+              {/* EMAIL */}
+
+              <div className="space-y-2">
+                <label
+                  htmlFor="driverEmail"
+                  className="block text-sm font-semibold text-slate-700"
+                >
+                  Email Address
+                  <span className="ml-2 text-xs font-normal text-slate-400">
+                    (Optional)
+                  </span>
+                </label>
+
+                <input
+                  id="driverEmail"
+                  name="email"
+                  type="email"
+                  autoComplete="email"
+                  value={form.email}
+                  onChange={handleChange}
+                  placeholder="Enter email address"
+                  maxLength={190}
+                  className="h-11 w-full rounded-lg border border-slate-200 bg-white px-3.5 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/10"
+                />
+              </div>
+
+              {/* LICENCE NUMBER */}
+
+              <div className="space-y-2 md:col-span-2">
+                <label
+                  htmlFor="licenceNumber"
+                  className="block text-sm font-semibold text-slate-700"
+                >
+                  Driving Licence Number
+                  <span className="ml-1 text-red-500">*</span>
+                </label>
+
+                <input
+                  id="licenceNumber"
+                  name="licence_number"
+                  value={form.licence_number}
+                  onChange={handleChange}
+                  placeholder="Enter driving licence number"
+                  required
+                  maxLength={100}
+                  className="h-11 w-full rounded-lg border border-slate-200 bg-white px-3.5 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/10"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* FORM FOOTER */}
+
+          <div className="flex flex-wrap items-center justify-end gap-3 border-t border-slate-100 bg-slate-50/70 px-5 py-4 sm:px-7">
+            <Link
+              href="/drivers"
+              className="inline-flex h-10 items-center justify-center rounded-lg border border-slate-200 bg-white px-5 text-sm font-semibold text-slate-600 transition hover:bg-slate-100"
+            >
+              Cancel
+            </Link>
+
+            <button
+              type="submit"
+              disabled={saving}
+              className="inline-flex h-10 min-w-36 items-center justify-center gap-2 rounded-lg bg-blue-600 px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {saving ? (
+                <Loader2 size={17} className="animate-spin" />
+              ) : (
+                <Save size={17} />
+              )}
+
+              {saving ? "Saving Driver..." : "Save Driver"}
+            </button>
+          </div>
+        </form>
+      )}
+    </div>
+  );
+}
+
+// ============================================
+// MAIN PAGE
+// ============================================
+
+export default function AddDriverPage() {
+  return (
+    <AdminShell>
+      <AddDriverContent />
+    </AdminShell>
+  );
+}

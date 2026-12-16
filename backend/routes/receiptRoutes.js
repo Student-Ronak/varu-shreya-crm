@@ -1,0 +1,11 @@
+"use strict";
+const express = require("express");
+const router = express.Router();
+const authenticateAdmin = require("../middleware/authMiddleware");
+const { authorizeModule } = require("../middleware/permissionMiddleware");
+const { listReceipts, getReceipt, getByPayment } = require("../controllers/receiptController");
+router.use(authenticateAdmin);
+router.get("/", authorizeModule("payments", "can_view"), listReceipts);
+router.get("/payment/:paymentId", authorizeModule("payments", "can_view"), getByPayment);
+router.get("/:id", authorizeModule("payments", "can_view"), getReceipt);
+module.exports = router;

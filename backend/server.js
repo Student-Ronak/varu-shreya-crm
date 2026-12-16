@@ -1,0 +1,220 @@
+require("dotenv").config();
+
+const express = require("express");
+const cors = require("cors");
+const cookieParser = require("cookie-parser");
+const helmet = require("helmet");
+const morgan = require("morgan");
+const path = require("path");
+
+const db = require("./config/db");
+
+// ====================================
+// CREATE EXPRESS APP
+// ====================================
+
+const app = express();
+
+if (process.env.NODE_ENV === "production") {
+  app.set("trust proxy", 1);
+}
+
+// ====================================
+// IMPORT ROUTES
+// ====================================
+
+const authRoutes = require("./routes/authRoutes");
+const dashboardRoutes = require("./routes/dashboardRoutes");
+const driverRoutes = require("./routes/driverRoutes");
+const vehicleRoutes = require("./routes/vehicleRoutes");
+const bookingRoutes = require("./routes/bookingRoutes");
+const bookingLookupRoutes = require("./routes/bookingLookupRoutes");
+const expenseRoutes = require("./routes/expenseRoutes");
+const paymentRoutes = require("./routes/paymentRoutes");
+const reportRoutes = require("./routes/reportRoutes");
+const vehicleCalendarRoutes = require("./routes/vehicleCalendarRoutes");
+const receiptRoutes = require("./routes/receiptRoutes");
+// Other CRM routes will be added later.
+
+// ====================================
+// CORS CONFIGURATION
+// ====================================
+
+const allowedOrigins = [
+  "http://localhost:3000",
+  "http://localhost:3001",
+  process.env.ADMIN_FRONTEND_URL,
+  process.env.WEBSITE_FRONTEND_URL,
+]
+  .filter(Boolean)
+  .map((url) => url.replace(/\/$/, ""));
+
+app.use(
+  cors({
+    origin(origin, callback) {
+      if (!origin) {
+        return callback(null, true);
+      }
+
+      const cleanOrigin = origin.replace(/\/$/, "");
+
+      if (allowedOrigins.includes(cleanOrigin)) {
+        return callback(null, true);
+      }
+
+      return callback(new Error(`Not allowed by CORS: ${origin}`));
+    },
+
+    credentials: true,
+
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+
+    allowedHeaders: ["Content-Type", "Authorization"],
+  }),
+);
+
+// ====================================
+// BODY PARSER
+// ====================================
+
+app.use(express.json({ limit: "2mb" }));
+
+app.use(
+  express.urlencoded({
+    extended: true,
+  }),
+);
+
+app.use(cookieParser());
+
+// ====================================
+// SECURITY
+// ====================================
+
+app.use(
+  helmet({
+    crossOriginResourcePolicy: {
+      policy: "cross-origin",
+    },
+  }),
+);
+
+app.use(morgan("dev"));
+
+// ====================================
+// UPLOADS DIRECTORY
+// Project root: varu-shreya/uploads
+// ====================================
+
+const UPLOAD_ROOT = path.resolve(
+  process.env.UPLOAD_ROOT || path.join(__dirname, "../uploads"),
+);
+
+// Only public media should be accessible here.
+// Driver IDs and private documents require protected APIs.
+
+app.use("/uploads", express.static(UPLOAD_ROOT));
+
+console.log("Uploads directory:", UPLOAD_ROOT);
+
+// ====================================
+// TEST ROUTE
+// ====================================
+
+app.get("/", (req, res) => {
+  res.status(200).json({
+    success: true,
+    message: "Varu Shreya Travel CRM API is running",
+  });
+});
+
+// ====================================
+// DATABASE HEALTH
+// ====================================
+
+app.get("/api/health", async (req, res) => {
+  try {
+    const [rows] = await db.query("SELECT NOW() AS server_time");
+
+    return res.status(200).json({
+      success: true,
+      message: "Database connected successfully",
+      serverTime: rows[0].server_time,
+    });
+  } catch (error) {
+    console.error("Database Health Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Database connection failed",
+    });
+  }
+});
+
+// ====================================
+// ADMIN AUTH ROUTES
+// ====================================
+
+app.use("/api/auth", authRoutes);
+app.use("/api/dashboard", dashboardRoutes);
+app.use("/api/drivers", driverRoutes);
+app.use("/api/vehicles", vehicleRoutes);
+app.use("/api/bookings", bookingRoutes);
+app.use("/api", bookingLookupRoutes);
+app.use("/api", expenseRoutes);
+app.use("/api/payments", paymentRoutes);
+app.use("/api/reports", reportRoutes);
+app.use("/api/vehicle-calendar", vehicleCalendarRoutes);
+app.use("/api/receipts", receiptRoutes);
+// app.use("/api/dashboard", dashboardRoutes);
+// app.use("/api/bookings", bookingRoutes);
+// app.use("/api/customers", customerRoutes);
+// app.use("/api/drivers", driverRoutes);
+// app.use("/api/vehicles", vehicleRoutes);
+// app.use("/api/commissions", commissionRoutes);
+// app.use("/api/invoices", invoiceRoutes);
+
+// ====================================
+// FUTURE PUBLIC WEBSITE ROUTES
+// ====================================
+
+// app.use("/api/public/packages", packagePublicRoutes);
+// app.use("/api/public/enquiries", enquiryPublicRoutes);
+// app.use("/api/public/banners", bannerPublicRoutes);
+
+// ====================================
+// 404 HANDLER
+// ====================================
+
+app.use((req, res) => {
+  res.status(404).json({
+    success: false,
+    message: "API route not found",
+  });
+});
+
+// ====================================
+// GLOBAL ERROR HANDLER
+// ====================================
+
+app.use((error, req, res, next) => {
+  console.error("Server Error:", error);
+
+  return res.status(error.status || 500).json({
+    success: false,
+    message:
+      process.env.NODE_ENV === "production"
+        ? "Internal server error"
+        : error.message || "Internal server error",
+  });
+});
+
+// ====================================
+// START SERVER
+// ====================================
+
+const PORT = process.env.PORT || 5000;
+
+app.listen(PORT, () => {
+  console.log(`Varu Shreya Backend running on http://localhost:${PORT}`);
+});

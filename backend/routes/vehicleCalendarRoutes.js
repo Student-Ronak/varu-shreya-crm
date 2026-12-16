@@ -1,0 +1,10 @@
+"use strict";
+const express = require("express");
+const authenticateAdmin = require("../middleware/authMiddleware");
+const { authorizeModule } = require("../middleware/permissionMiddleware");
+const { getVehicleCalendar, getAvailability } = require("../controllers/vehicleCalendarController");
+const router = express.Router();
+router.use(authenticateAdmin);
+router.get("/availability",authorizeModule("bookings","can_view"),getAvailability);
+router.get("/",authorizeModule("bookings","can_view"),getVehicleCalendar);
+module.exports = router;
