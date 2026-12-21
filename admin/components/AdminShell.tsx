@@ -16,44 +16,62 @@ import {
   Search,
   UserRound,
   PanelLeftClose,
+  CalendarDays,
+  CarFront,
+  UsersRound,
+  Wallet,
+  BarChart3,
+  ReceiptText,
+  CalendarCheck2,
+  ChevronsLeft,
 } from "lucide-react";
 
 // ==========================================
 // HELPERS
 // ==========================================
 import "./admin-shell.css";
+
 const normalize = (path: string) => path.replace(/\/+$/, "") || "/";
 
-// Only offline booking CRM menus
-const offlineMenuRoutes = [
+// The menu items still come from authenticated permissions (tbl_admin_modules
+// via your existing auth API). This allow-list only limits which CRM modules
+// are visible for the current booking-workspace phase.
+const bookingWorkspaceKeys = new Set([
+  "dashboard",
+  "bookings",
+  "drivers",
+  "vehicles",
+  "payments",
+  "vehicle_calendar",
+  "reports",
+  "receipts",
+  "admin_users",
+  "roles",
+]);
+
+const bookingWorkspaceRoutes = new Set([
   "/dashboard",
   "/bookings",
-  "/vehicles",
   "/drivers",
+  "/vehicles",
   "/payments",
   "/vehicle-calendar",
   "/reports",
   "/receipts",
-];
+  "/admin-users",
+  "/roles",
+]);
 
-const iconByModule: Record<string, string> = {
-  dashboard: "▦",
-  enquiries: "✉",
-  customers: "♙",
-  bookings: "▤",
-  packages: "✈",
-  tour_packages: "✈",
-  destinations: "◈",
-  drivers: "♧",
-  vehicles: "▣",
-  invoices: "▧",
-  commissions: "%",
-  payments: "₹",
-  reports: "▥",
-  settings: "⚙",
-  expenses: "↗",
-  banners: "▧",
-  vehicle_calendar: "▦",
+const moduleIcons = {
+  dashboard: LayoutDashboard,
+  bookings: CalendarCheck2,
+  drivers: UsersRound,
+  vehicles: CarFront,
+  payments: Wallet,
+  vehicle_calendar: CalendarDays,
+  reports: BarChart3,
+  receipts: ReceiptText,
+  staff: LayoutDashboard,
 };
 
 // ==========================================
@@ -126,10 +144,22 @@ function AdminShellContent({ children }: { children: React.ReactNode }) {
   const current = normalize(pathname);
 
   // Sidebar still shows only modules granted can_view.
-  const modules = permissions.filter(
-    (p) =>
-      p.can_view && p.route && offlineMenuRoutes.includes(normalize(p.route)),
-  );
+  const modules = permissions
+    .filter(
+      (p) =>
+        p.can_view &&
+        p.route &&
+        bookingWorkspaceKeys.has(p.module_key) &&
+        bookingWorkspaceRoutes.has(normalize(p.route)),
+    )
+    // Auth API normally returns tbl_admin_modules.sort_order order.
+    // Preserve that order; don't hardcode a different menu sequence.
+    .filter(
+      (p, index, all) =>
+        all.findIndex(
+          (item) => normalize(item.route!) === normalize(p.route!),
+        ) === index,
+    );
 
   // Resolve a route to its owning module, including nested Add/Edit pages.
   // Use the complete permission list, not just visible sidebar items, so a
@@ -199,7 +229,7 @@ function AdminShellContent({ children }: { children: React.ReactNode }) {
       <aside className={`vc-sidebar ${mobileOpen ? "vc-sidebar-open" : ""}`}>
         {/* BRAND */}
 
-        <div className="vc-brandrow">
+        <div className="vc-brandrow vs-booking-brandrow">
           <Link
             href="/dashboard"
             className="vc-brand"
@@ -233,7 +263,9 @@ function AdminShellContent({ children }: { children: React.ReactNode }) {
         {/* SIDEBAR NAVIGATION */}
 
         <div className="vc-sidebar-scroll">
-          <div className="vc-side-label">MAIN MENU</div>
+          <div className="vc-side-label vs-booking-section-label">
+            BOOKING WORKSPACE
+          </div>
 
           <nav className="vc-navigation" aria-label="Admin navigation">
             {modules.map((p) => {
@@ -248,15 +280,19 @@ function AdminShellContent({ children }: { children: React.ReactNode }) {
                   href={p.route!}
                   key={p.module_id}
                   title={p.module_name}
-                  className={`vc-navitem ${active ? "vc-active" : ""}`}
+                  className={`vc-navitem vs-booking-navitem ${active ? "vc-active" : ""}`}
                   onClick={() => setMobileOpen(false)}
                 >
-                  <span aria-hidden="true" className="vc-navglyph">
-                    {p.module_key === "dashboard" ? (
-                      <LayoutDashboard size={19} strokeWidth={1.8} />
-                    ) : (
-                      iconByModule[p.module_key] || "◇"
-                    )}
+                  <span
+                    aria-hidden="true"
+                    className="vc-navglyph vs-booking-menu-icon"
+                  >
+                    {(() => {
+                      const Icon =
+                        moduleIcons[p.module_key as keyof typeof moduleIcons] ||
+                        CalendarDays;
+                      return <Icon size={18} strokeWidth={1.8} />;
+                    })()}
                   </span>
 
                   <span className="vc-navname">{p.module_name}</span>
@@ -323,16 +359,16 @@ function AdminShellContent({ children }: { children: React.ReactNode }) {
           <div className="vc-top-left">
             <button
               type="button"
-              className="vc-icon-button vc-desktop-toggle"
+              className="vc-icon-button vc-desktop-toggle vs-booking-hamburger"
               aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
               onClick={() => setCollapsed((v) => !v)}
             >
-              <PanelLeftClose size={20} />
+              {collapsed ? <Menu size={20} /> : <PanelLeftClose size={20} />}
             </button>
 
             <button
               type="button"
-              className="vc-icon-button vc-hamburger"
+              className="vc-icon-button vc-hamburger vs-booking-hamburger"
               aria-label="Open menu"
               onClick={() => setMobileOpen(true)}
             >

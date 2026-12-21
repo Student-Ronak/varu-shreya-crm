@@ -40,6 +40,7 @@ type Driver = {
   email: string | null;
   licence_number: string;
   photo: string | null;
+  is_active: number | boolean;
 };
 
 type ListResponse = {
@@ -80,9 +81,11 @@ function DriverListContent() {
   const canAdd = can("drivers", "can_add");
   const canEdit = can("drivers", "can_edit");
   const canDelete = can("drivers", "can_delete");
+  const canStatus = can("drivers", "can_status");
 
   const [drivers, setDrivers] = useState<Driver[]>([]);
   const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
   const [page, setPage] = useState(1);
 
   const [loading, setLoading] = useState(true);
@@ -102,7 +105,10 @@ function DriverListContent() {
       setError("");
 
       try {
-        const response = await api<ListResponse>("/api/drivers", { signal });
+        const response = await api<ListResponse>(
+          "/api/drivers?include_inactive=1",
+          { signal },
+        );
 
         if (signal?.aborted) return;
 
@@ -173,11 +179,12 @@ function DriverListContent() {
 
   const filteredDrivers = useMemo(() => {
     const keyword = search.trim().toLowerCase();
-
-    if (!keyword) return drivers;
-
-    return drivers.filter((driver) =>
-      [
+    return drivers.filter((driver) => {
+      const active = Number(driver.is_active) === 1;
+      if (statusFilter === "active" && !active) return false;
+      if (statusFilter === "inactive" && active) return false;
+      if (!keyword) return true;
+      return [
         driver.name,
         driver.phone,
         driver.alternate_phone,
@@ -187,9 +194,9 @@ function DriverListContent() {
         String(value || "")
           .toLowerCase()
           .includes(keyword),
-      ),
-    );
-  }, [drivers, search]);
+      );
+    });
+  }, [drivers, search, statusFilter]);
 
   // ============================================
   // PAGINATION
@@ -217,6 +224,35 @@ function DriverListContent() {
 
   function refreshDrivers() {
     setRefreshKey((prev) => prev + 1);
+  }
+
+  async function toggleStatus(driver: Driver) {
+    if (!canStatus || removingId !== null) return;
+    const next = Number(driver.is_active) === 1 ? 0 : 1;
+    if (!window.confirm(`${next ? "Activate" : "Deactivate"} ${driver.name}?`))
+      return;
+    setRemovingId(driver.id);
+    setError("");
+    try {
+      const result = await api<{ success: boolean; message?: string }>(
+        `/api/drivers/${driver.id}/status`,
+        {
+          method: "PATCH",
+          body: JSON.stringify({ is_active: next }),
+        },
+      );
+      if (result.success === false)
+        throw new Error(result.message || "Unable to change status");
+      setDrivers((prev) =>
+        prev.map((item) =>
+          item.id === driver.id ? { ...item, is_active: next } : item,
+        ),
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to change status");
+    } finally {
+      setRemovingId(null);
+    }
   }
 
   // ============================================
@@ -247,7 +283,11 @@ function DriverListContent() {
         throw new Error(response.message || "Unable to deactivate driver.");
       }
 
-      setDrivers((prev) => prev.filter((item) => item.id !== driver.id));
+      setDrivers((prev) =>
+        prev.map((item) =>
+          item.id === driver.id ? { ...item, is_active: 0 } : item,
+        ),
+      );
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Unable to deactivate driver.",
@@ -262,16 +302,16 @@ function DriverListContent() {
   // ============================================
 
   return (
-    <div className="w-full space-y-5">
+    <div className="w-full min-w-0 space-y-3">
       {/* PAGE HEADING */}
 
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+          <h1 className="text-xl font-bold tracking-tight text-slate-900">
             Drivers
           </h1>
 
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-0.5 text-xs text-slate-500">
             Manage driver information and records.
           </p>
         </div>
@@ -279,7 +319,7 @@ function DriverListContent() {
         {canAdd && (
           <Link
             href="/drivers/add"
-            className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-blue-600 px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700"
+            className="inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-blue-600 px-3 text-xs font-semibold text-white shadow-sm transition hover:bg-blue-700"
           >
             <Plus size={18} />
             Add Driver
@@ -289,13 +329,13 @@ function DriverListContent() {
 
       {/* MAIN TABLE CARD */}
 
-      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+      <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
         {/* TABLE HEADER */}
 
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 px-5 py-5 sm:px-6">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-3 py-3 sm:px-4">
           <div>
             <div className="flex items-center gap-2.5">
-              <h2 className="text-base font-semibold text-slate-900">
+              <h2 className="text-sm font-semibold text-slate-900">
                 Driver List
               </h2>
 
@@ -304,15 +344,15 @@ function DriverListContent() {
               </span>
             </div>
 
-            <p className="mt-1 text-xs text-slate-500">
-              All active registered drivers
+            <p className="mt-0.5 text-[11px] text-slate-500">
+              All registered drivers — Active & Inactive
             </p>
           </div>
 
           {/* SEARCH & REFRESH */}
 
           <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-            <div className="relative min-w-0 flex-1 sm:w-72 sm:flex-none">
+            <div className="relative min-w-0 flex-1 sm:w-56 sm:flex-none">
               <Search
                 size={17}
                 className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
@@ -324,17 +364,30 @@ function DriverListContent() {
                 onChange={(e) => handleSearch(e.target.value)}
                 placeholder="Search drivers..."
                 aria-label="Search drivers"
-                className="h-10 w-full rounded-lg border border-slate-200 bg-white pl-10 pr-3 text-sm text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/10"
+                className="h-9 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-xs text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-blue-500"
               />
             </div>
 
+            <select
+              value={statusFilter}
+              onChange={(e) => {
+                setStatusFilter(e.target.value);
+                setPage(1);
+              }}
+              aria-label="Filter by status"
+              className="h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-700"
+            >
+              <option value="all">All Status</option>
+              <option value="active">Active</option>
+              <option value="inactive">Inactive</option>
+            </select>
             <button
               type="button"
               onClick={refreshDrivers}
               disabled={loading}
               title="Refresh list"
               aria-label="Refresh drivers"
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 disabled:opacity-50"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 disabled:opacity-50"
             >
               <RefreshCw size={17} className={loading ? "animate-spin" : ""} />
             </button>
@@ -395,61 +448,45 @@ function DriverListContent() {
           /* DATA TABLE */
 
           <div className="w-full overflow-x-auto">
-            <table className="w-full min-w-235 border-collapse text-left">
-              <thead>
-                <tr className="border-b border-slate-200 bg-slate-50/80">
-                  <th className="w-16 px-5 py-3.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                    S.No.
-                  </th>
-
-                  <th className="min-w-52 px-5 py-3.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                    Driver
-                  </th>
-
-                  <th className="px-5 py-3.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                    Phone Number
-                  </th>
-
-                  <th className="px-5 py-3.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                    Alternate Number
-                  </th>
-
-                  <th className="px-5 py-3.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                    Email
-                  </th>
-
-                  <th className="px-5 py-3.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                    Licence Number
-                  </th>
-
-                  {(canEdit || canDelete) && (
-                    <th className="px-5 py-3.5 text-right text-xs font-semibold uppercase tracking-wide text-slate-500">
+            <table className="w-full min-w-[790px] table-fixed text-left text-xs">
+              <colgroup>
+                <col className="w-[45px]" />
+                <col className="w-[190px]" />
+                <col className="w-[136px]" />
+                <col className="w-[175px]" />
+                <col className="w-[126px]" />
+                <col className="w-[85px]" />
+                {(canEdit || canDelete || canStatus) && (
+                  <col className="w-[144px]" />
+                )}
+              </colgroup>
+              <thead className="border-b border-slate-200 bg-slate-50 text-[10px] uppercase tracking-wide text-slate-500">
+                <tr>
+                  <th className="px-2 py-2.5 font-semibold">#</th>
+                  <th className="px-2 py-2.5 font-semibold">Driver</th>
+                  <th className="px-2 py-2.5 font-semibold">Contact</th>
+                  <th className="px-2 py-2.5 font-semibold">Email</th>
+                  <th className="px-2 py-2.5 font-semibold">Licence</th>
+                  <th className="px-2 py-2.5 font-semibold">Status</th>
+                  {(canEdit || canDelete || canStatus) && (
+                    <th className="px-2 py-2.5 text-right font-semibold">
                       Actions
                     </th>
                   )}
                 </tr>
               </thead>
-
               <tbody className="divide-y divide-slate-100">
                 {paginatedDrivers.map((driver, index) => {
                   const photoUrl = getPhotoUrl(driver.photo);
-
+                  const active = Number(driver.is_active) === 1;
                   return (
-                    <tr
-                      key={driver.id}
-                      className="transition-colors hover:bg-blue-50/40"
-                    >
-                      {/* SERIAL NUMBER */}
-
-                      <td className="px-5 py-4 text-sm text-slate-500">
+                    <tr key={driver.id} className="hover:bg-blue-50/40">
+                      <td className="px-2 py-2.5 text-slate-500">
                         {startIndex + index + 1}
                       </td>
-
-                      {/* DRIVER PHOTO + NAME */}
-
-                      <td className="px-5 py-3.5">
-                        <div className="flex items-center gap-3">
-                          <div className="relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-blue-50">
+                      <td className="px-2 py-2.5">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <div className="relative flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-blue-50 text-blue-600">
                             {photoUrl ? (
                               <Image
                                 src={photoUrl}
@@ -459,106 +496,104 @@ function DriverListContent() {
                                 className="object-cover"
                               />
                             ) : (
-                              <UserRound size={22} className="text-blue-500" />
+                              <UserRound size={18} />
                             )}
                           </div>
-
                           <div className="min-w-0">
-                            <p className="font-semibold text-slate-800">
+                            <p
+                              title={driver.name}
+                              className="truncate text-xs font-semibold text-slate-900"
+                            >
                               {driver.name}
                             </p>
-
-                            <span className="mt-0.5 block text-xs text-slate-400">
-                              ID: #{driver.id}
-                            </span>
+                           
                           </div>
                         </div>
                       </td>
-
-                      {/* PHONE */}
-
-                      <td className="px-5 py-4">
+                      <td className="px-2 py-2.5">
                         <a
                           href={`tel:${driver.phone}`}
-                          className="inline-flex items-center gap-2 text-sm font-medium text-slate-700 hover:text-blue-600"
+                          className="block truncate font-medium text-slate-700 hover:text-blue-600"
                         >
-                          <Phone size={14} className="text-slate-400" />
-
                           {driver.phone}
                         </a>
+                        <span
+                          className="block truncate text-[10px] text-slate-400"
+                          title={driver.alternate_phone || undefined}
+                        >
+                          {driver.alternate_phone
+                            ? `Alt: ${driver.alternate_phone}`
+                            : "No alternate"}
+                        </span>
                       </td>
-
-                      {/* ALTERNATE PHONE */}
-
-                      <td className="px-5 py-4 text-sm text-slate-600">
-                        {driver.alternate_phone ? (
+                      <td className="px-2 py-2.5">
+                        {driver.email ? (
                           <a
-                            href={`tel:${driver.alternate_phone}`}
-                            className="hover:text-blue-600"
+                            title={driver.email}
+                            href={`mailto:${driver.email}`}
+                            className="block truncate text-slate-600 hover:text-blue-600"
                           >
-                            {driver.alternate_phone}
+                            {driver.email}
                           </a>
                         ) : (
                           <span className="text-slate-400">—</span>
                         )}
                       </td>
-
-                      {/* EMAIL */}
-
-                      <td className="px-5 py-4">
-                        {driver.email ? (
-                          <a
-                            href={`mailto:${driver.email}`}
-                            className="inline-flex items-center gap-1.5 text-sm text-slate-600 hover:text-blue-600"
-                          >
-                            <Mail
-                              size={14}
-                              className="shrink-0 text-slate-400"
-                            />
-                            {driver.email}
-                          </a>
-                        ) : (
-                          <span className="text-sm text-slate-400">—</span>
-                        )}
-                      </td>
-
-                      {/* LICENCE */}
-
-                      <td className="px-5 py-4">
-                        <span className="inline-flex rounded-md bg-slate-100 px-2.5 py-1.5 text-xs font-semibold text-slate-700">
+                      <td className="px-2 py-2.5">
+                        <span
+                          title={driver.licence_number}
+                          className="block truncate rounded bg-slate-100 px-1.5 py-1 font-medium text-slate-600"
+                        >
                           {driver.licence_number || "—"}
                         </span>
                       </td>
-
-                      {/* ACTIONS */}
-
-                      {(canEdit || canDelete) && (
-                        <td className="px-5 py-4">
-                          <div className="flex items-center justify-end gap-2">
+                      <td className="px-2 py-2.5">
+                        <span
+                          className={`inline-flex rounded-full px-2 py-1 text-[11px] font-semibold ${active ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700"}`}
+                        >
+                          {active ? "Active" : "Inactive"}
+                        </span>
+                      </td>
+                      {(canEdit || canDelete || canStatus) && (
+                        <td className="px-2 py-2.5">
+                          <div className="flex items-center justify-end gap-1">
+                            {canStatus && (
+                              <button
+                                type="button"
+                                disabled={removingId !== null}
+                                onClick={() => void toggleStatus(driver)}
+                                className={`h-8 rounded-md border px-2 text-[11px] font-semibold disabled:opacity-40 ${active ? "border-rose-200 bg-rose-50 text-rose-700" : "border-emerald-200 bg-emerald-50 text-emerald-700"}`}
+                              >
+                                {removingId === driver.id
+                                  ? "Saving"
+                                  : active
+                                    ? "Deactivate"
+                                    : "Activate"}
+                              </button>
+                            )}
                             {canEdit && (
                               <Link
                                 href={`/drivers/edit/${driver.id}`}
                                 title="Edit Driver"
                                 aria-label={`Edit ${driver.name}`}
-                                className="flex h-9 w-9 items-center justify-center rounded-lg border border-blue-100 bg-blue-50 text-blue-600 transition hover:bg-blue-100"
+                                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-blue-100 bg-blue-50 text-blue-600 hover:bg-blue-100"
                               >
-                                <Pencil size={16} />
+                                <Pencil size={14} />
                               </Link>
                             )}
-
-                            {canDelete && (
+                            {canDelete && !canStatus && active && (
                               <button
                                 type="button"
                                 title="Deactivate Driver"
                                 aria-label={`Deactivate ${driver.name}`}
                                 disabled={removingId !== null}
                                 onClick={() => void handleDeactivate(driver)}
-                                className="flex h-9 w-9 items-center justify-center rounded-lg border border-red-100 bg-red-50 text-red-600 transition hover:bg-red-100 disabled:opacity-50"
+                                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-red-100 bg-red-50 text-red-600 disabled:opacity-50"
                               >
                                 {removingId === driver.id ? (
-                                  <Loader2 size={16} className="animate-spin" />
+                                  <Loader2 size={14} className="animate-spin" />
                                 ) : (
-                                  <Trash2 size={16} />
+                                  <Trash2 size={14} />
                                 )}
                               </button>
                             )}

@@ -359,9 +359,7 @@ function VehicleListContent() {
                             <p className="font-semibold text-slate-800">
                               {v.vehicle_name}
                             </p>
-                            <p className="text-xs text-slate-400">
-                              {v.model_year || `ID: #${v.id}`}
-                            </p>
+                            
                           </div>
                         </div>
                       </td>

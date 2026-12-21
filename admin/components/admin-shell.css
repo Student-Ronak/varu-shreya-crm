@@ -8,3 +8,22 @@
 .vc-collapsed .vc-sidebar{flex-basis:76px;width:76px}.vc-collapsed .vc-brand-name,.vc-collapsed .vc-side-label,.vc-collapsed .vc-navname,.vc-collapsed .vc-navchevron,.vc-collapsed .vc-userinfo{display:none}.vc-collapsed .vc-brand-logo{width:53px}.vc-collapsed .vc-brandrow{padding:10px}.vc-collapsed .vc-sidebar-scroll{padding:20px 10px}.vc-collapsed .vc-navitem{justify-content:center;padding:0}.vc-collapsed .vc-sidebar-footer{padding:10px;gap:0;justify-content:center}.vc-collapsed .vc-useravatar{display:none}
 @media(max-width:1024px){.vc-sidebar{position:fixed;left:0;transform:translateX(-100%);transition:transform .2s;width:252px!important;flex-basis:252px!important}.vc-sidebar.vc-sidebar-open{transform:translateX(0)}.vc-hamburger,.vc-mobile-close{display:grid}.vc-desktop-toggle{display:none}.vc-mobile-overlay{display:block;position:fixed;inset:0;background:#12243a7d;border:0;z-index:25}.vc-main-content{padding:22px}.vc-topbar{padding:0 20px}.vc-collapsed .vc-brand-name,.vc-collapsed .vc-side-label,.vc-collapsed .vc-navname,.vc-collapsed .vc-navchevron,.vc-collapsed .vc-userinfo{display:initial}.vc-collapsed .vc-brand-name,.vc-collapsed .vc-userinfo{display:flex}.vc-collapsed .vc-useravatar{display:grid}.vc-collapsed .vc-navitem{justify-content:initial;padding:0 13px}}
 @media(max-width:640px){.vc-topbar{height:65px;padding:0 14px}.vc-top-right{gap:7px}.vc-top-search,.vc-topdivider,.vc-top-profile>div:last-child,.vc-bell{display:none}.vc-main-content{padding:16px}.vc-breadcrumb{font-size:12px}}
+
+
+/* Booking CRM sidebar skin. Loaded AFTER existing admin-shell.css.
+   Existing responsive layout and collapse widths remain controlled there. */
+.vc-sidebar { background: #fff; border-right: 1px solid #e8edf5; }
+.vs-booking-brandrow { border-bottom: 1px solid #edf1f7; }
+.vs-booking-section-label { font-size: 10px; letter-spacing: .15em; font-weight: 800; color: #94a3b8; }
+.vc-navigation { display: flex; flex-direction: column; gap: 3px; }
+.vs-booking-navitem { min-height: 42px; border-radius: 10px; margin: 0 8px; padding: 9px 12px; display: flex; align-items: center; gap: 11px; color: #526177; transition: background .16s ease, color .16s ease; }
+.vs-booking-navitem:hover { background: #f0f5ff; color: #1e55b9; }
+.vs-booking-navitem.vc-active { color: #1d51be; background: #eaf2ff; font-weight: 700; box-shadow: inset 3px 0 0 #2863e6; }
+.vs-booking-menu-icon { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 20px; color: inherit; }
+.vs-booking-navitem .vc-navname { min-width: 0; font-size: 13px; white-space: nowrap; }
+.vs-booking-navitem .vc-navchevron { margin-left: auto; }
+.vs-booking-hamburger { border-radius: 8px; }
+.vs-booking-hamburger:hover { background: #eef4ff; color: #2158ce; }
+@media (max-width: 767px) {
+  .vs-booking-navitem { min-height: 46px; }
+}

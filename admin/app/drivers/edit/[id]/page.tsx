@@ -34,6 +34,7 @@ type Driver = {
   email: string | null;
   licence_number: string;
   photo: string | null;
+  is_active: number | boolean;
 };
 
 type DriverResponse = {
@@ -48,6 +49,8 @@ type DriverForm = {
   alternate_phone: string;
   email: string;
   licence_number: string;
+  password: string;
+  is_active: string;
 };
 
 const initialForm: DriverForm = {
@@ -56,6 +59,8 @@ const initialForm: DriverForm = {
   alternate_phone: "",
   email: "",
   licence_number: "",
+  password: "",
+  is_active: "1",
 };
 
 // ============================================
@@ -143,6 +148,8 @@ function EditDriverContent() {
           alternate_phone: driver.alternate_phone || "",
           email: driver.email || "",
           licence_number: driver.licence_number || "",
+          password: "",
+          is_active: Number(driver.is_active) === 1 ? "1" : "0",
         });
 
         setExistingPhoto(driver.photo || null);
@@ -238,6 +245,14 @@ function EditDriverContent() {
     const alternatePhone = form.alternate_phone.trim();
     const email = form.email.trim();
     const licenceNumber = form.licence_number.trim();
+    if (
+      form.password &&
+      (new TextEncoder().encode(form.password).length < 8 ||
+        new TextEncoder().encode(form.password).length > 72)
+    ) {
+      setError("New password must be 8–72 bytes long.");
+      return;
+    }
 
     if (!name) {
       setError("Driver name is required.");
@@ -271,6 +286,8 @@ function EditDriverContent() {
     formData.append("alternate_phone", alternatePhone);
     formData.append("email", email);
     formData.append("licence_number", licenceNumber);
+    if (form.password) formData.append("password", form.password);
+    formData.append("is_active", form.is_active);
 
     if (photo) {
       formData.append("photo", photo);
@@ -583,6 +600,46 @@ function EditDriverContent() {
                   maxLength={100}
                   className="h-11 w-full rounded-lg border border-slate-200 bg-white px-3.5 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/10"
                 />
+              </div>
+              <div className="space-y-2">
+                <label
+                  htmlFor="driverPassword"
+                  className="block text-sm font-semibold text-slate-700"
+                >
+                  Reset Login Password{" "}
+                  <span className="text-xs font-normal text-slate-400">
+                    (Optional)
+                  </span>
+                </label>
+                <input
+                  id="driverPassword"
+                  name="password"
+                  type="password"
+                  autoComplete="new-password"
+                  value={form.password}
+                  onChange={handleChange}
+                  placeholder="Leave blank to keep existing password"
+                  className="h-11 w-full rounded-lg border border-slate-200 px-3.5 text-sm outline-none focus:border-blue-500"
+                />
+              </div>
+              <div className="space-y-2">
+                <label
+                  htmlFor="driverStatus"
+                  className="block text-sm font-semibold text-slate-700"
+                >
+                  Driver Status
+                </label>
+                <select
+                  id="driverStatus"
+                  value={form.is_active}
+                  onChange={(e) =>
+                    setForm((p) => ({ ...p, is_active: e.target.value }))
+                  }
+                  className="h-11 w-full rounded-lg border border-slate-200 bg-white px-3.5 text-sm outline-none focus:border-blue-500"
+                >
+                  <option value="1">Active</option>
+                  <option value="0">Inactive</option>
+                </select>
               </div>
             </div>
           </div>

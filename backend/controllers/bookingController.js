@@ -233,8 +233,6 @@ function paymentReceivedExpression(s, alias = "p") {
   const signedAmount = s.type
     ? `CASE WHEN LOWER(CAST(${alias}.${quote(s.type)} AS CHAR)) IN (${PAYOUT_TYPES.map(() => "?").join(",")}) THEN -${amount} ELSE ${amount} END`
     : amount;
-  // The status check is deliberately OUTER and appears only once in SQL.
-  // This avoids binding the status placeholders twice.
   return s.status
     ? `CASE WHEN LOWER(CAST(${alias}.${quote(s.status)} AS CHAR)) IN (${INACTIVE_PAYMENTS.map(() => "?").join(",")}) THEN 0 ELSE (${signedAmount}) END`
     : signedAmount;
@@ -359,6 +357,34 @@ const BOOKING_COLS = [
   "booking_status",
   "notes",
 ];
+// Optional fare fields are read from req.body so existing bookingValidation
+// does not need to be changed. These only store data; deal calculation is unchanged.
+function fareFields(body) {
+  const raw = body || {};
+  const hasFare = Object.prototype.hasOwnProperty.call(raw, "fare_type_id");
+  const hasRate = Object.prototype.hasOwnProperty.call(raw, "rate_per_km");
+  const fare =
+    raw.fare_type_id == null || raw.fare_type_id === ""
+      ? null
+      : Number(raw.fare_type_id);
+  const rate =
+    raw.rate_per_km == null || raw.rate_per_km === ""
+      ? null
+      : Number(raw.rate_per_km);
+  if (hasFare && fare !== null && (!Number.isSafeInteger(fare) || fare <= 0))
+    fail("Invalid Fare Type", 422);
+  if (
+    hasRate &&
+    rate !== null &&
+    (!Number.isFinite(rate) ||
+      rate < 0 ||
+      rate > 99999999.99 ||
+      Math.round(rate * 100) / 100 !== rate)
+  )
+    fail("Invalid Rate per KM", 422);
+  return { hasFare, hasRate, fare, rate };
+}
+
 async function listBookingRows(conn, where = "", args = []) {
   const s = await customerSchema(conn);
   // Use DATE_FORMAT to preserve the local wall-clock values in MySQL DATETIME.
@@ -368,6 +394,8 @@ async function listBookingRows(conn, where = "", args = []) {
       COALESCE(b.customer_phone_snapshot,c.${quote(s.phone)}) AS customer_phone,
       DATE_FORMAT(b.pickup_datetime,'%Y-%m-%d %H:%i:%s') AS pickup_datetime,
       DATE_FORMAT(b.drop_datetime,'%Y-%m-%d %H:%i:%s') AS drop_datetime,
+      DATE_FORMAT(b.opening_reading_datetime,'%Y-%m-%d %H:%i:%s') AS opening_reading_datetime,
+       DATE_FORMAT(b.closing_reading_datetime,'%Y-%m-%d %H:%i:%s') AS closing_reading_datetime,
       DATE_FORMAT(b.start_date,'%Y-%m-%d') AS start_date,
       DATE_FORMAT(b.end_date,'%Y-%m-%d') AS end_date,
       d.name AS driver_name, v.vehicle_name, v.registration_number,
@@ -455,8 +483,21 @@ exports.createBooking = async (req, res) => {
     if (!["pending", "confirmed"].includes(input.booking_status)) {
       fail("New bookings can only be Pending or Confirmed", 422);
     }
-    const columns = ["booking_code", "status_id", ...BOOKING_COLS];
-    const values = [code, statusMaster.id, ...bookingParams(input, customerId)];
+    const fare = fareFields(req.body);
+    const columns = [
+      "booking_code",
+      "status_id",
+      ...BOOKING_COLS,
+      "fare_type_id",
+      "rate_per_km",
+    ];
+    const values = [
+      code,
+      statusMaster.id,
+      ...bookingParams(input, customerId),
+      fare.fare,
+      fare.rate,
+    ];
     const [result] = await conn.query(
       `INSERT INTO tbl_booking (${columns.map(quote).join(",")}) VALUES (${columns.map(() => "?").join(",")})`,
       values,
@@ -537,9 +578,54 @@ exports.updateBooking = async (req, res) => {
       old[0].customer_id,
     );
     const statusMaster = await bookingStatusMaster(conn, input.booking_status);
+
+    // Optional vehicle meter fields. They belong only to the Edit Booking form.
+    // No foreign keys, cross-field rules or changes to the create-booking flow.
+    // Update only keys actually supplied, so older callers preserve stored values.
+    const meterFields = {
+      opening_reading: "decimal",
+      opening_reading_datetime: "datetime",
+      closing_reading: "decimal",
+      closing_reading_datetime: "datetime",
+    };
+    const fare = fareFields(req.body);
+    const fareUpdates = [];
+    const fareValues = [];
+    if (fare.hasFare) {
+      fareUpdates.push("fare_type_id = ?");
+      fareValues.push(fare.fare);
+    }
+    if (fare.hasRate) {
+      fareUpdates.push("rate_per_km = ?");
+      fareValues.push(fare.rate);
+    }
+    const meterUpdates = [];
+    const meterValues = [];
+    for (const [key, kind] of Object.entries(meterFields)) {
+      if (!Object.prototype.hasOwnProperty.call(req.body || {}, key)) continue;
+      const raw = req.body[key];
+      let value = raw == null || raw === "" ? null : raw;
+      if (value !== null && kind === "decimal") {
+        value = Number(value);
+        if (!Number.isFinite(value)) fail(`Invalid ${key}`, 400);
+      }
+      if (value !== null && kind === "datetime") {
+        // HTML datetime-local uses YYYY-MM-DDTHH:mm, MySQL DATETIME uses a space.
+        value = String(value).replace("T", " ");
+      }
+      meterUpdates.push(`${quote(key)} = ?`);
+      meterValues.push(value);
+    }
+
     await conn.query(
-      `UPDATE tbl_booking SET status_id = ?, ${BOOKING_COLS.map((c) => `${quote(c)} = ?`).join(", ")} WHERE id = ?`,
-      [statusMaster.id, ...bookingParams(input, customerId), id],
+      `UPDATE tbl_booking SET status_id = ?, ${BOOKING_COLS.map((c) => `${quote(c)} = ?`).join(", ")}${meterUpdates.length ? `, ${meterUpdates.join(", ")}` : ""}${fareUpdates.length ? `, ${fareUpdates.join(", ")}` : ""} WHERE id = ?`,
+      [
+        statusMaster.id,
+        ...bookingParams(input, customerId),
+        ...meterValues,
+        ...fareValues,
+        id,
+      ],
     );
     let receipt = null;
     if (input.payment_amount > 0) {

@@ -18,6 +18,7 @@ import { useAuth } from "@/context/AuthContext";
 import { api } from "@/lib/api";
 
 type TripType = { id: number; name: string };
+type FareType = { id: number; name: string };
 type BookingStatusOption = { id: number; name: string; code: string };
 type Driver = { id: number; name: string; phone?: string | null };
 type Vehicle = {
@@ -30,6 +31,8 @@ type BookingForm = {
   customer_name: string;
   customer_phone: string;
   trip_type: string;
+  fare_type_id: string;
+  rate_per_km: string;
   booking_status: string;
   pickup_location: string;
   drop_location: string;
@@ -46,6 +49,8 @@ const initialForm: BookingForm = {
   customer_name: "",
   customer_phone: "",
   trip_type: "",
+  fare_type_id: "",
+  rate_per_km: "",
   booking_status: "pending",
   pickup_location: "",
   drop_location: "",
@@ -75,6 +80,7 @@ function AddBookingContent() {
 
   const [form, setForm] = useState<BookingForm>(initialForm);
   const [tripTypes, setTripTypes] = useState<TripType[]>([]);
+  const [fareTypes, setFareTypes] = useState<FareType[]>([]);
   const [bookingStatuses, setBookingStatuses] = useState<BookingStatusOption[]>(
     [],
   );
@@ -103,6 +109,7 @@ function AddBookingContent() {
             trip_type_name?: string;
           }>;
         }>("/api/trip-types"),
+        api<{ success: boolean; fare_types: FareType[] }>("/api/fare-types"),
         api<{ success: boolean; drivers: Driver[] }>("/api/drivers"),
         api<{ success: boolean; vehicles: Vehicle[] }>("/api/vehicles"),
         api<{ success: boolean; statuses: BookingStatusOption[] }>(
@@ -112,7 +119,8 @@ function AddBookingContent() {
       if (!mounted) return;
 
       const messages: string[] = [];
-      const [trips, driverResult, vehicleResult, statusResult] = results;
+      const [trips, fareResult, driverResult, vehicleResult, statusResult] =
+        results;
 
       if (
         trips.status === "fulfilled" &&
@@ -129,6 +137,16 @@ function AddBookingContent() {
         if (!options.length) messages.push("Trip Type master is empty.");
       } else {
         messages.push("Unable to load Trip Types (/api/trip-types).");
+      }
+
+      if (
+        fareResult.status === "fulfilled" &&
+        fareResult.value.success &&
+        Array.isArray(fareResult.value.fare_types)
+      ) {
+        setFareTypes(fareResult.value.fare_types);
+      } else {
+        messages.push("Fare Types could not load (/api/fare-types).");
       }
 
       if (
@@ -229,10 +247,19 @@ function AddBookingContent() {
     if (amounts.deal > 9999999999.99)
       return setError("Deal amount is too large.");
 
+    if (
+      form.rate_per_km.trim() !== "" &&
+      (!Number.isFinite(Number(form.rate_per_km)) ||
+        Number(form.rate_per_km) < 0)
+    ) {
+      return setError("Enter a valid Rate per KM.");
+    }
     const payload = {
       customer_name: customerName,
       customer_phone: customerPhone,
       trip_type: form.trip_type,
+      fare_type_id: form.fare_type_id ? Number(form.fare_type_id) : null,
+      rate_per_km: form.rate_per_km === "" ? null : Number(form.rate_per_km),
       pickup_location: form.pickup_location.trim(),
       drop_location: form.drop_location.trim(),
       pickup_datetime: form.pickup_datetime,
@@ -525,6 +552,39 @@ function AddBookingContent() {
                 <h2 className="font-semibold text-slate-900">Deal & Advance</h2>
               </div>
               <div className="grid gap-5 md:grid-cols-2">
+                <div>
+                  <label htmlFor="fare-type" className={labelClass}>
+                    Fare Type (Optional)
+                  </label>
+                  <select
+                    id="fare-type"
+                    className={fieldClass}
+                    value={form.fare_type_id}
+                    onChange={(e) => change("fare_type_id", e.target.value)}
+                  >
+                    <option value="">Select Fare Type</option>
+                    {fareTypes.map((fare) => (
+                      <option key={fare.id} value={fare.id}>
+                        {fare.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="rate-per-km" className={labelClass}>
+                    Rate per KM (₹, Optional)
+                  </label>
+                  <input
+                    id="rate-per-km"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    className={fieldClass}
+                    placeholder="e.g. 15.00"
+                    value={form.rate_per_km}
+                    onChange={(e) => change("rate_per_km", e.target.value)}
+                  />
+                </div>
                 <div>
                   <label htmlFor="booking-deal" className={labelClass}>
                     Deal Amount (₹) <span className="text-red-500">*</span>

@@ -18,6 +18,7 @@ import { useAuth } from "@/context/AuthContext";
 import { api } from "@/lib/api";
 
 type TripType = { id: number; name: string };
+type FareType = { id: number; name: string };
 type Driver = { id: number; name: string; phone?: string | null };
 type Vehicle = {
   id: number;
@@ -32,6 +33,8 @@ type BookingRecord = {
   customer_phone?: string | null;
   customer_phone_snapshot?: string | null;
   trip_type?: string | null;
+  fare_type_id?: number | null;
+  rate_per_km?: string | number | null;
   pickup_location?: string | null;
   drop_location?: string | null;
   pickup_datetime?: string | null;
@@ -39,6 +42,11 @@ type BookingRecord = {
   driver_id?: number | null;
   vehicle_id?: number | null;
   total_amount?: string | number | null;
+  booking_status?: string | null;
+  opening_reading?: string | number | null;
+  opening_reading_datetime?: string | null;
+  closing_reading?: string | number | null;
+  closing_reading_datetime?: string | null;
   notes?: string | null;
   // Optional read-only totals: backend should calculate these from tbl_payment.
   received_amount?: string | number | null;
@@ -50,6 +58,8 @@ type BookingForm = {
   customer_name: string;
   customer_phone: string;
   trip_type: string;
+  fare_type_id: string;
+  rate_per_km: string;
   pickup_location: string;
   drop_location: string;
   pickup_datetime: string;
@@ -59,12 +69,19 @@ type BookingForm = {
   deal_amount: string;
   additional_payment: string;
   notes: string;
+  booking_status: string;
+  opening_reading: string;
+  opening_reading_datetime: string;
+  closing_reading: string;
+  closing_reading_datetime: string;
 };
 
 const emptyForm: BookingForm = {
   customer_name: "",
   customer_phone: "",
   trip_type: "",
+  fare_type_id: "",
+  rate_per_km: "",
   pickup_location: "",
   drop_location: "",
   pickup_datetime: "",
@@ -74,6 +91,11 @@ const emptyForm: BookingForm = {
   deal_amount: "",
   additional_payment: "0",
   notes: "",
+  booking_status: "pending",
+  opening_reading: "",
+  opening_reading_datetime: "",
+  closing_reading: "",
+  closing_reading_datetime: "",
 };
 
 const fieldClass =
@@ -104,9 +126,13 @@ function EditBookingContent() {
   const [form, setForm] = useState<BookingForm>(emptyForm);
   const [bookingCode, setBookingCode] = useState("");
   const [tripTypes, setTripTypes] = useState<TripType[]>([]);
+  const [fareTypes, setFareTypes] = useState<FareType[]>([]);
   const [drivers, setDrivers] = useState<Driver[]>([]);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [received, setReceived] = useState<number | null>(null);
+  const [expenseTotal, setExpenseTotal] = useState<number | null>(null);
+  const [driverReceived, setDriverReceived] = useState<number | null>(null);
+  const [closeoutLoadError, setCloseoutLoadError] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [loadError, setLoadError] = useState("");
@@ -140,13 +166,27 @@ function EditBookingContent() {
             trip_type_name?: string;
           }>;
         }>("/api/trip-types"),
+        api<{ success: boolean; fare_types: FareType[] }>("/api/fare-types"),
         api<{ success: boolean; drivers: Driver[] }>("/api/drivers"),
         api<{ success: boolean; vehicles: Vehicle[] }>("/api/vehicles"),
+        api<{ success: boolean; expenses: Array<{ amount: number | string }> }>(
+          `/api/expenses?booking_id=${id}`,
+        ),
+        api<{ success: boolean; settlement: { from_client: number | string } }>(
+          `/api/bookings/${id}/driver-settlement`,
+        ),
       ]);
       if (!active) return;
 
-      const [bookingResult, tripsResult, driversResult, vehiclesResult] =
-        results;
+      const [
+        bookingResult,
+        tripsResult,
+        fareResult,
+        driversResult,
+        vehiclesResult,
+        expenseResult,
+        settlementResult,
+      ] = results;
       if (
         bookingResult.status !== "fulfilled" ||
         !bookingResult.value.success ||
@@ -173,6 +213,8 @@ function EditBookingContent() {
           b.customer_phone ?? b.customer_phone_snapshot ?? "",
         ),
         trip_type: String(b.trip_type ?? ""),
+        fare_type_id: b.fare_type_id == null ? "" : String(b.fare_type_id),
+        rate_per_km: b.rate_per_km == null ? "" : String(b.rate_per_km),
         pickup_location: String(b.pickup_location ?? ""),
         drop_location: String(b.drop_location ?? ""),
         pickup_datetime: toLocalDatetime(b.pickup_datetime),
@@ -182,12 +224,46 @@ function EditBookingContent() {
         deal_amount: b.total_amount == null ? "" : String(b.total_amount),
         additional_payment: "0",
         notes: String(b.notes ?? ""),
+        booking_status: String(b.booking_status ?? "pending"),
+        opening_reading:
+          b.opening_reading == null ? "" : String(b.opening_reading),
+        opening_reading_datetime: toLocalDatetime(b.opening_reading_datetime),
+        closing_reading:
+          b.closing_reading == null ? "" : String(b.closing_reading),
+        closing_reading_datetime: toLocalDatetime(b.closing_reading_datetime),
       });
 
       const receivedRaw =
         b.received_amount ?? b.total_received ?? b.paid_amount;
       const receivedNumber = receivedRaw == null ? NaN : Number(receivedRaw);
       setReceived(Number.isFinite(receivedNumber) ? receivedNumber : null);
+      if (
+        expenseResult.status === "fulfilled" &&
+        expenseResult.value.success &&
+        Array.isArray(expenseResult.value.expenses)
+      ) {
+        setExpenseTotal(
+          expenseResult.value.expenses.reduce(
+            (sum, row) => sum + (Number(row.amount) || 0),
+            0,
+          ),
+        );
+      } else setExpenseTotal(null);
+      if (
+        settlementResult.status === "fulfilled" &&
+        settlementResult.value.success &&
+        settlementResult.value.settlement
+      ) {
+        setDriverReceived(
+          Number(settlementResult.value.settlement.from_client) || 0,
+        );
+      } else setDriverReceived(null);
+      setCloseoutLoadError(
+        expenseResult.status !== "fulfilled" ||
+          settlementResult.status !== "fulfilled"
+          ? "Expense / Driver collection data unavailable. Pending amount cannot be confirmed."
+          : "",
+      );
 
       const messages: string[] = [];
       if (
@@ -204,6 +280,14 @@ function EditBookingContent() {
             .filter((t) => t.name),
         );
       } else messages.push("Trip Types could not be loaded.");
+
+      if (
+        fareResult.status === "fulfilled" &&
+        fareResult.value.success &&
+        Array.isArray(fareResult.value.fare_types)
+      ) {
+        setFareTypes(fareResult.value.fare_types);
+      } else messages.push("Fare Types could not load (/api/fare-types).");
 
       if (
         driversResult.status === "fulfilled" &&
@@ -241,9 +325,20 @@ function EditBookingContent() {
       deal: Number.isFinite(deal) ? deal : 0,
       extra: Number.isFinite(extra) ? extra : 0,
       remaining:
-        received === null ? null : Math.max(0, deal - received - extra),
+        received === null || expenseTotal === null || driverReceived === null
+          ? null
+          : Math.max(
+              0,
+              deal - received - driverReceived - expenseTotal - extra,
+            ),
     };
-  }, [form.deal_amount, form.additional_payment, received]);
+  }, [
+    form.deal_amount,
+    form.additional_payment,
+    received,
+    driverReceived,
+    expenseTotal,
+  ]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -270,21 +365,37 @@ function EditBookingContent() {
     if (!Number.isFinite(totals.extra) || totals.extra < 0)
       return setError("Additional payment cannot be negative.");
     if (
-      received !== null &&
-      totals.extra > Math.max(0, totals.deal - received)
+      totals.remaining !== null &&
+      totals.extra >
+        Math.max(
+          0,
+          totals.deal -
+            (received || 0) -
+            (driverReceived || 0) -
+            (expenseTotal || 0),
+        )
     ) {
       return setError("Additional payment exceeds the outstanding balance.");
     }
-    if (received === null && totals.extra > 0) {
+    if (totals.remaining === null && totals.extra > 0) {
       return setError(
-        "Received payment total is unavailable. Record additional payments through Payments until the booking API returns received_amount.",
+        "Payment or expense totals are unavailable. Record payment from Payments page until the summary can be verified.",
       );
     }
 
+    if (
+      form.rate_per_km.trim() !== "" &&
+      (!Number.isFinite(Number(form.rate_per_km)) ||
+        Number(form.rate_per_km) < 0)
+    ) {
+      return setError("Enter a valid Rate per KM.");
+    }
     const payload = {
       customer_name: form.customer_name.trim(),
       customer_phone: form.customer_phone.trim(),
       trip_type: form.trip_type,
+      fare_type_id: form.fare_type_id ? Number(form.fare_type_id) : null,
+      rate_per_km: form.rate_per_km === "" ? null : Number(form.rate_per_km),
       pickup_location: form.pickup_location.trim(),
       drop_location: form.drop_location.trim(),
       pickup_datetime: form.pickup_datetime,
@@ -298,6 +409,17 @@ function EditBookingContent() {
       // This is NEW money received, not the original advance.
       // The backend must insert a tbl_payment entry transactionally.
       additional_payment: totals.extra,
+      booking_status: form.booking_status,
+      opening_reading:
+        form.opening_reading.trim() === ""
+          ? null
+          : Number(form.opening_reading),
+      opening_reading_datetime: form.opening_reading_datetime || null,
+      closing_reading:
+        form.closing_reading.trim() === ""
+          ? null
+          : Number(form.closing_reading),
+      closing_reading_datetime: form.closing_reading_datetime || null,
       notes: form.notes.trim() || null,
     };
 
@@ -502,6 +624,88 @@ function EditBookingContent() {
               </div>
             </section>
 
+            {/* Optional odometer readings — stored on tbl_booking only. */}
+            <section className="space-y-5">
+              <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
+                <CarFront size={19} className="text-blue-600" />
+                <div>
+                  <h2 className="font-semibold text-slate-900">
+                    Vehicle Meter Readings
+                  </h2>
+                  <p className="mt-1 text-xs text-slate-500">
+                    Optional details. Enter readings and dates whenever
+                    available.
+                  </p>
+                </div>
+              </div>
+              <div className="grid gap-5 md:grid-cols-2">
+                <div>
+                  <label htmlFor="opening-reading" className={labelClass}>
+                    Opening Reading (km)
+                  </label>
+                  <input
+                    id="opening-reading"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    className={fieldClass}
+                    placeholder="e.g. 12500"
+                    value={form.opening_reading}
+                    onChange={(e) => change("opening_reading", e.target.value)}
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="opening-reading-datetime"
+                    className={labelClass}
+                  >
+                    Opening Date & Time
+                  </label>
+                  <input
+                    id="opening-reading-datetime"
+                    type="datetime-local"
+                    className={fieldClass}
+                    value={form.opening_reading_datetime}
+                    onChange={(e) =>
+                      change("opening_reading_datetime", e.target.value)
+                    }
+                  />
+                </div>
+                <div>
+                  <label htmlFor="closing-reading" className={labelClass}>
+                    Closing Reading (km)
+                  </label>
+                  <input
+                    id="closing-reading"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    className={fieldClass}
+                    placeholder="e.g. 12800"
+                    value={form.closing_reading}
+                    onChange={(e) => change("closing_reading", e.target.value)}
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="closing-reading-datetime"
+                    className={labelClass}
+                  >
+                    Closing Date & Time
+                  </label>
+                  <input
+                    id="closing-reading-datetime"
+                    type="datetime-local"
+                    className={fieldClass}
+                    value={form.closing_reading_datetime}
+                    onChange={(e) =>
+                      change("closing_reading_datetime", e.target.value)
+                    }
+                  />
+                </div>
+              </div>
+            </section>
+
             <section className="space-y-5">
               <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
                 <CarFront size={19} className="text-blue-600" />
@@ -577,6 +781,39 @@ function EditBookingContent() {
               </div>
               <div className="grid gap-5 md:grid-cols-2">
                 <div>
+                  <label htmlFor="fare-type" className={labelClass}>
+                    Fare Type (Optional)
+                  </label>
+                  <select
+                    id="fare-type"
+                    className={fieldClass}
+                    value={form.fare_type_id}
+                    onChange={(e) => change("fare_type_id", e.target.value)}
+                  >
+                    <option value="">Select Fare Type</option>
+                    {fareTypes.map((fare) => (
+                      <option key={fare.id} value={fare.id}>
+                        {fare.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="rate-per-km" className={labelClass}>
+                    Rate per KM (₹, Optional)
+                  </label>
+                  <input
+                    id="rate-per-km"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    className={fieldClass}
+                    placeholder="e.g. 15.00"
+                    value={form.rate_per_km}
+                    onChange={(e) => change("rate_per_km", e.target.value)}
+                  />
+                </div>
+                <div>
                   <label htmlFor="edit-deal" className={labelClass}>
                     Deal Amount (₹) *
                   </label>
@@ -600,7 +837,11 @@ function EditBookingContent() {
                     min="0"
                     step="0.01"
                     type="number"
-                    disabled={received === null}
+                    disabled={
+                      received === null ||
+                      driverReceived === null ||
+                      expenseTotal === null
+                    }
                     className={`${fieldClass} disabled:bg-slate-50 disabled:text-slate-400`}
                     value={form.additional_payment}
                     onChange={(e) =>
@@ -632,6 +873,85 @@ function EditBookingContent() {
                       : currency(totals.remaining)}
                   </p>
                 </div>
+              </div>
+              <div className="grid gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:grid-cols-3">
+                <div>
+                  <p className="text-xs text-slate-500">Client → Driver</p>
+                  <p className="mt-1 font-semibold">
+                    {driverReceived === null
+                      ? "Unavailable"
+                      : currency(driverReceived)}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs text-slate-500">Trip Expenses</p>
+                  <p className="mt-1 font-semibold">
+                    {expenseTotal === null
+                      ? "Unavailable"
+                      : currency(expenseTotal)}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs text-slate-500">
+                    Current Client Due (before new payment)
+                  </p>
+                  <p className="mt-1 font-semibold">
+                    {received === null ||
+                    driverReceived === null ||
+                    expenseTotal === null
+                      ? "Unavailable"
+                      : currency(
+                          Math.max(
+                            0,
+                            totals.deal -
+                              received -
+                              driverReceived -
+                              expenseTotal,
+                          ),
+                        )}
+                  </p>
+                </div>
+              </div>
+              {closeoutLoadError && (
+                <p role="alert" className="text-xs text-amber-700">
+                  {closeoutLoadError}
+                </p>
+              )}
+              <div>
+                <label htmlFor="edit-booking-status" className={labelClass}>
+                  Booking Status
+                </label>
+                <select
+                  id="edit-booking-status"
+                  className={fieldClass}
+                  value={form.booking_status}
+                  onChange={(e) => change("booking_status", e.target.value)}
+                >
+                  {Array.from(
+                    new Set([
+                      form.booking_status,
+                      "pending",
+                      "confirmed",
+                      "ongoing",
+                      "completed",
+                      "cancelled",
+                    ]),
+                  )
+                    .filter(Boolean)
+                    .map((status) => (
+                      <option key={status} value={status}>
+                        {status.charAt(0).toUpperCase() + status.slice(1)}
+                      </option>
+                    ))}
+                </select>
+                {form.booking_status === "completed" &&
+                  totals.remaining !== null &&
+                  totals.remaining > 0 && (
+                    <p className="mt-2 text-xs text-amber-700">
+                      Client balance remains {currency(totals.remaining)}.
+                      Confirm dues before closing.
+                    </p>
+                  )}
               </div>
               <p className="text-xs text-slate-500">
                 Previous payments are retained in tbl_payment. A positive

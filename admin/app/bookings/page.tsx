@@ -18,6 +18,9 @@ import {
   Loader2,
   ClipboardList,
   ReceiptText,
+  SlidersHorizontal,
+  RotateCcw,
+  Eye,
   X,
 } from "lucide-react";
 import AdminShell from "@/components/AdminShell";
@@ -34,6 +37,8 @@ type Booking = {
   pickup_datetime?: string | null;
   pickup_location?: string | null;
   drop_location?: string | null;
+  driver_id?: number | string | null;
+  vehicle_id?: number | string | null;
   driver_name?: string | null;
   vehicle_name?: string | null;
   registration_number?: string | null;
@@ -89,6 +94,15 @@ function formatMoney(value: string | number | null | undefined) {
   }).format(Number.isFinite(parsed) ? parsed : 0);
 }
 
+// Net pending as requested: deal - received - expenses.
+// This is a net booking balance, not the customer's unpaid invoice balance.
+function netPending(booking: Booking) {
+  const deal = Number(booking.total_amount ?? 0);
+  const received = Number(booking.received_amount ?? 0);
+  const expenses = Number(booking.total_expense ?? 0);
+  return deal - received - expenses;
+}
+
 function formatDate(value?: string | null) {
   if (!value) return "—";
   const date = new Date(value);
@@ -129,6 +143,12 @@ function BookingListContent() {
   const [statusUpdatingId, setStatusUpdatingId] = useState<number | null>(null);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [sortOrder, setSortOrder] = useState("latest");
+  const [showFilters, setShowFilters] = useState(false);
+  const [driverFilter, setDriverFilter] = useState("all");
+  const [vehicleFilter, setVehicleFilter] = useState("all");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -301,7 +321,7 @@ function BookingListContent() {
     if (!canEdit || allowed.length === 0 || bookingStatuses.length === 0) {
       return (
         <span
-          className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold capitalize ring-1 ring-inset ${statusStyle(code)}`}
+          className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold capitalize ring-1 ring-inset ${statusStyle(code)}`}
         >
           {bookingStatuses.find((x) => x.code === code)?.name || code}
         </span>
@@ -315,7 +335,7 @@ function BookingListContent() {
         onChange={(event) =>
           void changeBookingStatus(booking, event.target.value)
         }
-        className={`max-w-36 rounded-lg border border-slate-200 px-2 py-2 text-xs font-semibold capitalize outline-none focus:border-blue-500 ${statusStyle(code)}`}
+        className={`max-w-28 rounded-md border border-slate-200 px-1.5 py-1 text-[10px] font-semibold capitalize outline-none focus:border-blue-500 ${statusStyle(code)}`}
       >
         <option value={code}>
           {bookingStatuses.find((x) => x.code === code)?.name || code}
@@ -331,13 +351,70 @@ function BookingListContent() {
     );
   }
 
+  // Use the actual booking driver_id/vehicle_id so duplicate names remain distinct.
+  // Do not issue extra API calls: the list endpoint already returns b.* and names.
+  const driverOptions = useMemo(() => {
+    const unique = new Map<string, string>();
+    for (const booking of bookings) {
+      if (booking.driver_id != null && booking.driver_name) {
+        unique.set(String(booking.driver_id), booking.driver_name);
+      }
+    }
+    return [...unique].sort((a, b) => a[1].localeCompare(b[1]));
+  }, [bookings]);
+
+  const vehicleOptions = useMemo(() => {
+    const unique = new Map<string, string>();
+    for (const booking of bookings) {
+      if (booking.vehicle_id != null) {
+        unique.set(
+          String(booking.vehicle_id),
+          [booking.vehicle_name, booking.registration_number]
+            .filter(Boolean)
+            .join(" · ") || `Vehicle #${booking.vehicle_id}`,
+        );
+      }
+    }
+    return [...unique].sort((a, b) => a[1].localeCompare(b[1]));
+  }, [bookings]);
+
+  // Interpret MySQL DATETIME as the literal trip date, not as a UTC timestamp.
+  function tripDate(booking: Booking) {
+    const raw = booking.pickup_datetime || booking.start_date || "";
+    return /^\d{4}-\d{2}-\d{2}/.test(raw) ? raw.slice(0, 10) : "";
+  }
+
+  const hasFilters =
+    Boolean(search.trim()) ||
+    statusFilter !== "all" ||
+    driverFilter !== "all" ||
+    vehicleFilter !== "all" ||
+    Boolean(dateFrom) ||
+    Boolean(dateTo);
+
+  function clearFilters() {
+    setSearch("");
+    setStatusFilter("all");
+    setDriverFilter("all");
+    setVehicleFilter("all");
+    setDateFrom("");
+    setDateTo("");
+    setPage(1);
+  }
+
   const filteredBookings = useMemo(() => {
     const needle = search.trim().toLowerCase();
     return bookings.filter((booking) => {
-      const status = String(
-        booking.status_name || booking.booking_status || "pending",
-      ).toLowerCase();
+      const status = String(booking.booking_status || "pending").toLowerCase();
+      const date = tripDate(booking);
       const matchesStatus = statusFilter === "all" || status === statusFilter;
+      const matchesDriver =
+        driverFilter === "all" || String(booking.driver_id ?? "") === driverFilter;
+      const matchesVehicle =
+        vehicleFilter === "all" || String(booking.vehicle_id ?? "") === vehicleFilter;
+      const matchesDate =
+        (!dateFrom || (date !== "" && date >= dateFrom)) &&
+        (!dateTo || (date !== "" && date <= dateTo));
       const matchesSearch =
         !needle ||
         [
@@ -351,21 +428,34 @@ function BookingListContent() {
           booking.vehicle_name,
           booking.registration_number,
         ].some((field) =>
-          String(field ?? "")
-            .toLowerCase()
-            .includes(needle),
+          String(field ?? "").toLowerCase().includes(needle),
         );
-      return matchesStatus && matchesSearch;
+      return (
+        matchesStatus &&
+        matchesDriver &&
+        matchesVehicle &&
+        matchesDate &&
+        matchesSearch
+      );
     });
-  }, [bookings, search, statusFilter]);
+  }, [bookings, search, statusFilter, driverFilter, vehicleFilter, dateFrom, dateTo]);
+
+  const sortedBookings = useMemo(() => {
+    const copy = [...filteredBookings];
+    if (sortOrder === "oldest") return copy.sort((a, b) => a.id - b.id);
+    if (sortOrder === "date_asc") return copy.sort((a, b) => tripDate(a).localeCompare(tripDate(b)));
+    if (sortOrder === "date_desc") return copy.sort((a, b) => tripDate(b).localeCompare(tripDate(a)));
+    if (sortOrder === "amount_high") return copy.sort((a, b) => Number(b.total_amount || 0) - Number(a.total_amount || 0));
+    return copy.sort((a, b) => b.id - a.id);
+  }, [filteredBookings, sortOrder]);
 
   const totalPages = Math.max(
     1,
-    Math.ceil(filteredBookings.length / PAGE_SIZE),
+    Math.ceil(sortedBookings.length / PAGE_SIZE),
   );
   const currentPage = Math.min(page, totalPages);
   const startIndex = (currentPage - 1) * PAGE_SIZE;
-  const rows = filteredBookings.slice(startIndex, startIndex + PAGE_SIZE);
+  const rows = sortedBookings.slice(startIndex, startIndex + PAGE_SIZE);
 
   async function openExpense(booking: Booking) {
     setExpenseBooking(booking);
@@ -460,118 +550,82 @@ function BookingListContent() {
   }
 
   function renderActions(booking: Booking, mobile = false) {
+    const buttonClass = "inline-flex h-7 items-center justify-center gap-1 rounded border border-slate-200 bg-white px-2 text-[11px] font-medium text-slate-600 hover:border-indigo-300 hover:text-indigo-700";
     return (
-      <div
-        className={
-          mobile ? "grid grid-cols-3 gap-2" : "flex items-center gap-1.5"
-        }
-      >
-        {canEdit && (
-          <Link
-            href={`/bookings/edit/${booking.id}`}
-            className="inline-flex min-h-10 items-center justify-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2 text-xs font-semibold text-blue-700 hover:bg-blue-100"
-          >
-            <Pencil size={14} /> Edit
-          </Link>
-        )}
-        {canEdit && (
-          <button
-            type="button"
-            onClick={() => void openExpense(booking)}
-            className="inline-flex min-h-10 items-center justify-center gap-1 rounded-lg border border-teal-200 bg-teal-50 px-2 text-xs font-semibold text-teal-700 hover:bg-teal-100"
-          >
-            <Plus size={14} /> Expense
-          </button>
-        )}
-        <button
-          type="button"
-          onClick={() => void openExpenseList(booking)}
-          className="inline-flex min-h-10 items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-        >
-          <ReceiptText size={14} /> View
+      <div className={`flex items-center gap-1 ${mobile ? "flex-wrap" : "whitespace-nowrap"}`}>
+        <Link href={`/bookings/summary/${booking.id}`} title="Booking summary" className="inline-flex h-7 items-center gap-1 rounded border border-indigo-200 bg-indigo-50 px-2 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-100">
+          <Eye size={12} /> Summary
+        </Link>
+        {canEdit && <Link href={`/bookings/edit/${booking.id}`} title="Edit booking" aria-label="Edit booking" className={buttonClass}>
+          <Pencil size={13} /> <span className="sr-only">Edit</span>
+        </Link>}
+        {canEdit && <button type="button" title="Add expense" aria-label="Add expense" onClick={() => void openExpense(booking)} className={buttonClass}>
+          <Plus size={13} /> <span className="sr-only">Add expense</span>
+        </button>}
+        <button type="button" title="View expenses" aria-label="View expenses" onClick={() => void openExpenseList(booking)} className={buttonClass}>
+          <ReceiptText size={13} /> <span className="sr-only">View expenses</span>
         </button>
       </div>
     );
   }
 
+  const views = [
+    { key: "all", label: "All Bookings" },
+    { key: "pending", label: "Pending" },
+    { key: "confirmed", label: "Confirmed" },
+    { key: "ongoing", label: "Ongoing" },
+    { key: "completed", label: "Completed" },
+    { key: "cancelled", label: "Cancelled" },
+  ];
+
   return (
-    <div className="w-full min-w-0 space-y-4 sm:space-y-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="text-xl font-bold text-slate-900 sm:text-2xl">
-            Bookings
-          </h1>
-          <p className="mt-1 text-xs text-slate-500 sm:text-sm">
-            Manage trips, payments and expenses.
-          </p>
+    <div className="w-full min-w-0 space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-bold tracking-tight text-slate-900">Bookings</h1>
+          <p className="mt-0.5 text-xs text-slate-500">Manage every trip from one workspace</p>
         </div>
-        {canAdd && (
-          <Link
-            href="/bookings/add"
-            className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-3 text-sm font-semibold text-white hover:bg-blue-700 sm:px-5"
-          >
-            <Plus size={17} /> Add Booking
-          </Link>
-        )}
+        {canAdd && <Link href="/bookings/add" className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 text-xs font-semibold text-white hover:bg-indigo-700"><Plus size={15} /> New Booking</Link>}
       </div>
 
-      <section className="min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm sm:rounded-2xl">
-        <div className="space-y-3 border-b border-slate-100 p-3 sm:flex sm:items-center sm:justify-between sm:gap-4 sm:space-y-0 sm:px-6 sm:py-5">
-          <div className="flex items-center gap-2">
-            <h2 className="text-sm font-semibold text-slate-900 sm:text-base">
-              Booking List
-            </h2>
-            <span className="rounded-full bg-blue-50 px-2 py-0.5 text-xs font-semibold text-blue-700">
-              {bookings.length}
-            </span>
-          </div>
-          <div className="flex min-w-0 items-center gap-2">
-            <div className="relative min-w-0 flex-1 sm:w-56 sm:flex-none lg:w-64">
-              <Search
-                size={16}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-              />
-              <input
-                type="search"
-                aria-label="Search bookings"
-                placeholder="Search booking or customer"
-                value={search}
-                onChange={(e) => {
-                  setSearch(e.target.value);
-                  setPage(1);
-                }}
-                className="h-10 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-2 text-sm outline-none focus:border-blue-500"
-              />
-            </div>
-            <select
-              aria-label="Filter booking status"
-              value={statusFilter}
-              onChange={(e) => {
-                setStatusFilter(e.target.value);
-                setPage(1);
-              }}
-              className="h-10 max-w-27 rounded-lg border border-slate-200 bg-white px-2 text-xs text-slate-700 outline-none sm:max-w-none sm:text-sm"
-            >
-              <option value="all">All</option>
-              <option value="pending">Pending</option>
-              <option value="confirmed">Confirmed</option>
-              <option value="ongoing">Ongoing</option>
-              <option value="completed">Completed</option>
-              <option value="cancelled">Cancelled</option>
-            </select>
-            <button
-              type="button"
-              title="Refresh"
-              aria-label="Refresh bookings"
-              disabled={loading}
-              onClick={() => setRefreshKey((key) => key + 1)}
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-slate-200 text-slate-600 disabled:opacity-50"
-            >
-              <RefreshCw size={17} className={loading ? "animate-spin" : ""} />
-            </button>
-          </div>
+      <section className="min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+        {/* Spreadsheet-style view tabs */}
+        <div className="flex items-center gap-1 overflow-x-auto border-b border-slate-200 bg-slate-50/40 px-3 pt-2">
+          {views.map((view) => {
+            const count = view.key === "all" ? bookings.length : bookings.filter((b) => String(b.booking_status || "pending").toLowerCase() === view.key).length;
+            return <button key={view.key} type="button" onClick={() => { setStatusFilter(view.key); setPage(1); }} className={`flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-t-md border-b-2 px-3 text-xs font-semibold transition-colors ${statusFilter === view.key ? "border-indigo-600 bg-white text-indigo-700" : "border-transparent text-slate-500 hover:bg-slate-100 hover:text-slate-800"}`}>
+              {view.label} <span className={`rounded px-1.5 py-0.5 text-[10px] ${statusFilter === view.key ? "bg-indigo-100 text-indigo-700" : "bg-slate-100 text-slate-500"}`}>{count}</span>
+            </button>;
+          })}
         </div>
 
+        {/* Table controls in a single horizontal CRM toolbar */}
+        <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 px-3 py-2.5">
+          <div className="relative min-w-[200px] flex-1">
+            <Search size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+            <input type="search" aria-label="Search bookings" placeholder="Search booking, customer, route..." value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} className="h-8 w-full rounded-md border border-slate-200 bg-white pl-8 pr-2.5 text-xs outline-none focus:border-indigo-500" />
+          </div>
+          <button type="button" onClick={() => setShowFilters((x) => !x)} className={`inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium ${showFilters || hasFilters ? "border-indigo-200 bg-indigo-50 text-indigo-700" : "border-slate-200 text-slate-600 hover:bg-slate-50"}`}>
+            <SlidersHorizontal size={14} /> Filter {hasFilters ? "•" : ""}
+          </button>
+          <select aria-label="Sort bookings" value={sortOrder} onChange={(e) => { setSortOrder(e.target.value); setPage(1); }} className="h-8 rounded-md border border-slate-200 bg-white px-2 text-xs text-slate-600">
+            <option value="latest">Newest first</option>
+            <option value="oldest">Oldest first</option>
+            <option value="date_desc">Trip date ↓</option>
+            <option value="date_asc">Trip date ↑</option>
+            <option value="amount_high">Highest deal</option>
+          </select>
+          {hasFilters && <button type="button" onClick={clearFilters} className="inline-flex h-8 items-center gap-1 text-xs text-slate-500 hover:text-slate-900"><RotateCcw size={13} /> Clear</button>}
+          <span className="hidden text-[11px] text-slate-400 sm:inline">{filteredBookings.length} records</span>
+          <button type="button" title="Refresh" aria-label="Refresh bookings" disabled={loading} onClick={() => setRefreshKey((key) => key + 1)} className="flex h-8 w-8 items-center justify-center rounded-md border border-slate-200 text-slate-500 hover:bg-slate-50 disabled:opacity-50"><RefreshCw size={14} className={loading ? "animate-spin" : ""} /></button>
+        </div>
+        {showFilters && <div className="grid gap-2 border-b border-slate-200 bg-slate-50/50 p-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5">
+          <select aria-label="Filter by booking status" value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }} className="h-9 rounded-md border border-slate-200 bg-white px-2 text-xs"><option value="all">All Statuses</option><option value="pending">Pending</option><option value="confirmed">Confirmed</option><option value="ongoing">Ongoing</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option></select>
+          <select aria-label="Filter by driver" value={driverFilter} onChange={(e) => { setDriverFilter(e.target.value); setPage(1); }} className="h-9 rounded-md border border-slate-200 bg-white px-2 text-xs"><option value="all">All Drivers</option>{driverOptions.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select>
+          <select aria-label="Filter by vehicle" value={vehicleFilter} onChange={(e) => { setVehicleFilter(e.target.value); setPage(1); }} className="h-9 rounded-md border border-slate-200 bg-white px-2 text-xs"><option value="all">All Vehicles</option>{vehicleOptions.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select>
+          <label className="flex items-center gap-1 text-[11px] text-slate-500"><span className="shrink-0">From</span><input type="date" aria-label="Trip Date From" value={dateFrom} max={dateTo || undefined} onChange={(e) => { setDateFrom(e.target.value); setPage(1); }} className="h-9 min-w-0 w-full rounded-md border border-slate-200 bg-white px-1.5 text-xs" /></label>
+          <label className="flex items-center gap-1 text-[11px] text-slate-500"><span className="shrink-0">To</span><input type="date" aria-label="Trip Date To" value={dateTo} min={dateFrom || undefined} onChange={(e) => { setDateTo(e.target.value); setPage(1); }} className="h-9 min-w-0 w-full rounded-md border border-slate-200 bg-white px-1.5 text-xs" /></label>
+        </div>}
         {error && (
           <div
             role="alert"
@@ -668,27 +722,27 @@ function BookingListContent() {
                         </span>
                       </div>
                     </div>
-                    <div className="grid grid-cols-2 gap-2 rounded-lg bg-slate-50 p-3 text-xs sm:grid-cols-3">
+                    <div className="grid grid-cols-2 gap-3 rounded-lg bg-slate-50 p-3 text-xs">
                       <div>
-                        <p className="text-slate-500">Received</p>
-                        <p className="mt-1 font-semibold text-slate-800">
-                          {formatMoney(booking.received_amount)}
+                        <p className="text-slate-500">Deal Amount</p>
+                        <p className="mt-1 text-sm font-semibold text-slate-800">
+                          {formatMoney(booking.total_amount)}
                         </p>
                       </div>
                       <div>
-                        <p className="text-slate-500">Customer Pending</p>
-                        <p className="mt-1 font-bold text-amber-700">
-                          {formatMoney(booking.pending_amount)}
+                        <p className="text-slate-500">Pending Amount</p>
+                        <p className="mt-1 text-sm font-semibold text-amber-700">
+                          {formatMoney(netPending(booking))}
                         </p>
-                      </div>
-                      <div>
-                        <p className="text-slate-500">Total Expenses</p>
+                        <p className="mt-1 text-[11px] text-slate-600">
+                          Received {formatMoney(booking.received_amount)}
+                        </p>
                         <button
                           type="button"
                           onClick={() => void openExpenseList(booking)}
-                          className="mt-1 font-bold text-teal-700 underline underline-offset-2"
+                          className="mt-1 block text-left text-[11px] text-teal-700 underline underline-offset-2"
                         >
-                          {formatMoney(booking.total_expense)}
+                          Expenses {formatMoney(booking.total_expense)}
                         </button>
                       </div>
                     </div>
@@ -698,110 +752,33 @@ function BookingListContent() {
               })}
             </div>
 
-            {/* DESKTOP: full data table remains available. */}
-            <div className="hidden max-w-full overflow-x-auto lg:block">
-              <table className="w-full min-w-270 border-collapse text-left">
-                <thead className="border-b border-slate-200 bg-slate-50">
-                  <tr>
-                    {[
-                      "#",
-                      "Booking",
-                      "Customer",
-                      "Trip Date",
-                      "Route",
-                      "Vehicle / Driver",
-                      "Deal",
-                      "Pending",
-                      "Expenses",
-                      "Status",
-                      "Actions",
-                    ].map((heading) => (
-                      <th
-                        key={heading}
-                        className="whitespace-nowrap px-4 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500"
-                      >
-                        {heading}
-                      </th>
-                    ))}
-                  </tr>
+            {/* Desktop spreadsheet table: small rows, subtle column lines, compact actions. */}
+            <div className="hidden w-full overflow-x-auto lg:block">
+              <table className="w-full min-w-[1000px] table-fixed border-collapse text-left">
+                <colgroup>
+                  <col style={{width:"4%"}} />
+                  <col style={{width:"17%"}} />
+                  <col style={{width:"13%"}} />
+                  <col style={{width:"12%"}} />
+                  <col style={{width:"16%"}} />
+                  <col style={{width:"10%"}} />
+                  <col style={{width:"10%"}} />
+                  <col style={{width:"18%"}} />
+                </colgroup>
+                <thead className="bg-slate-50">
+                  <tr>{["#", "Booking / Date", "Customer", "Route", "Vehicle / Driver", "Deal / Due", "Status", "Actions"].map((heading) => <th key={heading} className="border-b border-r border-slate-200 px-2.5 py-2 text-[10px] font-bold uppercase tracking-wide text-slate-500 last:border-r-0">{heading}</th>)}</tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {rows.map((booking, index) => {
-                    return (
-                      <tr key={booking.id} className="hover:bg-blue-50/40">
-                        <td className="px-4 py-4 text-sm text-slate-500">
-                          {startIndex + index + 1}
-                        </td>
-                        <td className="px-4 py-4 text-sm font-semibold text-slate-800">
-                          {booking.booking_code ||
-                            booking.booking_number ||
-                            `#${booking.id}`}
-                        </td>
-                        <td className="px-4 py-4 text-sm">
-                          <div className="flex items-start gap-2">
-                            <UserRound
-                              size={16}
-                              className="mt-0.5 shrink-0 text-slate-400"
-                            />
-                            <div>
-                              <p className="font-semibold text-slate-800">
-                                {booking.customer_name || "—"}
-                              </p>
-                              <p className="text-xs text-slate-500">
-                                {booking.customer_phone || "—"}
-                              </p>
-                            </div>
-                          </div>
-                        </td>
-                        <td className="whitespace-nowrap px-4 py-4 text-sm text-slate-600">
-                          <span className="inline-flex items-center gap-1">
-                            <CalendarDays size={15} />
-                            {formatDate(
-                              booking.pickup_datetime || booking.start_date,
-                            )}
-                          </span>
-                        </td>
-                        <td className="px-4 py-4 text-sm text-slate-600">
-                          <span className="inline-flex items-start gap-1">
-                            <MapPin
-                              size={15}
-                              className="shrink-0 text-blue-500"
-                            />
-                            {booking.pickup_location || "—"} →{" "}
-                            {booking.drop_location || "—"}
-                          </span>
-                        </td>
-                        <td className="px-4 py-4 text-sm text-slate-600">
-                          <p className="font-medium">
-                            {booking.vehicle_name || "Not assigned"}
-                          </p>
-                          <p className="text-xs text-slate-400">
-                            {booking.driver_name || "No driver"}
-                          </p>
-                        </td>
-                        <td className="whitespace-nowrap px-4 py-4 text-sm font-semibold text-slate-800">
-                          {formatMoney(booking.total_amount)}
-                        </td>
-                        <td className="whitespace-nowrap px-4 py-4 text-sm font-semibold text-amber-700">
-                          {formatMoney(booking.pending_amount)}
-                          <p className="mt-1 text-[11px] font-normal text-slate-500">
-                            Received {formatMoney(booking.received_amount)}
-                          </p>
-                        </td>
-                        <td className="whitespace-nowrap px-4 py-4">
-                          <button
-                            type="button"
-                            onClick={() => void openExpenseList(booking)}
-                            className="text-sm font-semibold text-teal-700 underline underline-offset-2"
-                          >
-                            {formatMoney(booking.total_expense)}
-                          </button>
-                        </td>
-                        <td className="px-4 py-4">{statusControl(booking)}</td>
-                        <td className="px-4 py-4">{renderActions(booking)}</td>
-                      </tr>
-                    );
-                  })}
+                <tbody>
+                  {rows.map((booking, index) => <tr key={booking.id} className="group border-b border-slate-100 hover:bg-indigo-50/40 last:border-b-0">
+                    <td className="border-r border-slate-100 px-2.5 py-2 text-[11px] tabular-nums text-slate-400">{startIndex + index + 1}</td>
+                    <td className="border-r border-slate-100 px-2.5 py-2"><Link href={`/bookings/summary/${booking.id}`} className="block truncate text-[11px] font-semibold text-indigo-700 hover:underline" title={booking.booking_code || ""}>{booking.booking_code || booking.booking_number || `#${booking.id}`}</Link><p className="mt-0.5 text-[10px] text-slate-500">{formatDate(booking.pickup_datetime || booking.start_date)}</p></td>
+                    <td className="border-r border-slate-100 px-2.5 py-2"><p className="truncate text-[11px] font-semibold text-slate-800" title={booking.customer_name || ""}>{booking.customer_name || "—"}</p><p className="mt-0.5 text-[10px] text-slate-400">{booking.customer_phone || "—"}</p></td>
+                    <td className="border-r border-slate-100 px-2.5 py-2 text-[11px] text-slate-700"><p className="line-clamp-2 leading-4">{booking.pickup_location || "—"} <span className="text-indigo-400">→</span> {booking.drop_location || "—"}</p></td>
+                    <td className="border-r border-slate-100 px-2.5 py-2"><p className="truncate text-[11px] text-slate-800">{booking.vehicle_name || "Unassigned"}</p><p className="mt-0.5 truncate text-[10px] text-slate-400">{booking.driver_name || "No driver"}</p></td>
+                    <td className="border-r border-slate-100 px-2.5 py-2"><p className="text-[11px] font-semibold tabular-nums text-slate-800">{formatMoney(booking.total_amount)}</p><p className="mt-0.5 text-[10px] tabular-nums text-amber-700">Due {formatMoney(netPending(booking))}</p><p className="mt-0.5 text-[10px] tabular-nums text-teal-700">Expenses {formatMoney(booking.total_expense)}</p></td>
+                    <td className="border-r border-slate-100 px-2.5 py-2">{statusControl(booking)}</td>
+                    <td className="px-2 py-2">{renderActions(booking)}</td>
+                  </tr>)}
                 </tbody>
               </table>
             </div>

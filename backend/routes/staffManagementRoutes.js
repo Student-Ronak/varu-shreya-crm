@@ -1,0 +1,15 @@
+"use strict";
+const express = require("express");
+const router=express.Router();
+const authenticateAdmin=require("../middleware/authMiddleware");
+const controller=require("../controllers/staffManagementController");
+router.use(authenticateAdmin,controller.superAdmin);
+router.get("/staff",controller.listStaff);
+router.post("/staff",controller.createStaff);
+router.put("/staff/:id",controller.updateStaff);
+router.get("/roles",controller.listRoles);
+router.post("/roles",controller.createRole);
+router.put("/roles/:id",controller.updateRole);
+router.get("/roles/:id/permissions",controller.getPermissionMatrix);
+router.put("/roles/:id/permissions",controller.savePermissionMatrix);
+module.exports=router;

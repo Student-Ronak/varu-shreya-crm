@@ -34,6 +34,11 @@ const paymentRoutes = require("./routes/paymentRoutes");
 const reportRoutes = require("./routes/reportRoutes");
 const vehicleCalendarRoutes = require("./routes/vehicleCalendarRoutes");
 const receiptRoutes = require("./routes/receiptRoutes");
+const driverAuthRoutes = require("./routes/driverAuthRoutes");
+const driverTripRoutes = require("./routes/driverTripRoutes");
+const driverCashbookRoutes = require("./routes/driverCashbookRoutes");
+const bookingSummaryRoutes = require("./routes/bookingSummaryRoutes");
+const staffManagementRoutes = require("./routes/staffManagementRoutes");
 // Other CRM routes will be added later.
 
 // ====================================
@@ -166,21 +171,15 @@ app.use("/api/payments", paymentRoutes);
 app.use("/api/reports", reportRoutes);
 app.use("/api/vehicle-calendar", vehicleCalendarRoutes);
 app.use("/api/receipts", receiptRoutes);
-// app.use("/api/dashboard", dashboardRoutes);
-// app.use("/api/bookings", bookingRoutes);
-// app.use("/api/customers", customerRoutes);
-// app.use("/api/drivers", driverRoutes);
-// app.use("/api/vehicles", vehicleRoutes);
-// app.use("/api/commissions", commissionRoutes);
-// app.use("/api/invoices", invoiceRoutes);
+app.use("/api/driver-auth", driverAuthRoutes);
+app.use("/api/driver-trips", driverTripRoutes);
+app.use("/api/driver-trips", driverCashbookRoutes);
+app.use("/api/bookings", bookingSummaryRoutes);
+app.use("/api/staff-management", staffManagementRoutes);
 
 // ====================================
 // FUTURE PUBLIC WEBSITE ROUTES
 // ====================================
-
-// app.use("/api/public/packages", packagePublicRoutes);
-// app.use("/api/public/enquiries", enquiryPublicRoutes);
-// app.use("/api/public/banners", bannerPublicRoutes);
 
 // ====================================
 // 404 HANDLER

@@ -1,0 +1,205 @@
+.driver-login-screen {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 30px 16px;
+  background:
+    radial-gradient(circle at 10% 0%, #d9e7fe, transparent 42%),
+    linear-gradient(140deg, #0a1934, #173568 55%, #20457c);
+  font-family: Arial, Helvetica, sans-serif;
+  color: #132743;
+}
+.driver-login-shell {
+  width: min(1060px, 100%);
+  display: grid;
+  grid-template-columns: 1fr 420px;
+  gap: 36px;
+  align-items: center;
+}
+.driver-login-intro {
+  color: white;
+  padding: 34px 10px;
+}
+.driver-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+.driver-brand small {
+  display: block;
+  font-size: 10px;
+  letter-spacing: 0.3em;
+  font-weight: 600;
+  margin-top: 4px;
+}
+.driver-brand-icon {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  background: #ffffff24;
+  border: 1px solid #ffffff40;
+  border-radius: 16px;
+}
+.driver-login-label {
+  display: inline-block;
+  margin-top: 88px;
+  font-size: 12px;
+  letter-spacing: 0.24em;
+  color: #b9d0f5;
+  font-weight: 800;
+}
+.driver-login-intro h1 {
+  font-size: clamp(42px, 5vw, 68px);
+  line-height: 1.09;
+  margin: 18px 0;
+}
+.driver-login-intro h1 em {
+  font-style: normal;
+  color: #80c9ff;
+}
+.driver-login-intro p {
+  max-width: 440px;
+  color: #d4e1f1;
+  line-height: 1.7;
+  font-size: 16px;
+}
+.driver-login-card {
+  background: #fff;
+  border-radius: 26px;
+  padding: 38px;
+  box-shadow: 0 25px 70px #08152c4a;
+}
+.driver-card-icon {
+  width: 50px;
+  height: 50px;
+  background: #e9f1ff;
+  color: #2252a4;
+  border-radius: 15px;
+  display: grid;
+  place-items: center;
+}
+.driver-login-card h2 {
+  font-size: 29px;
+  margin: 19px 0 8px;
+  font-weight: 800;
+}
+.driver-subtitle {
+  color: #6b7789;
+  font-size: 14px;
+  line-height: 1.6;
+  margin: 0 0 26px;
+}
+.driver-login-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.driver-login-form label {
+  font-size: 13px;
+  font-weight: 700;
+  margin-top: 7px;
+}
+.driver-input-wrap {
+  min-height: 50px;
+  border: 1px solid #d7e1ec;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 13px;
+  color: #7c8ca0;
+  background: white;
+}
+.driver-input-wrap:focus-within {
+  border-color: #3067bb;
+  box-shadow: 0 0 0 3px #3067bb20;
+}
+.driver-input-wrap input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  color: #14253c;
+  background: transparent;
+  font-size: 14px;
+}
+.driver-show-password {
+  border: 0;
+  background: transparent;
+  color: #64748b;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.driver-sign-in {
+  margin-top: 14px;
+  border: 0;
+  border-radius: 12px;
+  background: #2357ad;
+  color: white;
+  font-size: 14px;
+  font-weight: 800;
+  padding: 15px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+.driver-sign-in:hover {
+  background: #19478f;
+}
+.driver-sign-in:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+.driver-error {
+  background: #fff1f1;
+  color: #ad2636;
+  border: 1px solid #ffd4d9;
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.driver-footnote {
+  font-size: 12px;
+  color: #7e8a9b;
+  margin: 24px 0 0;
+  text-align: center;
+  line-height: 1.5;
+}
+.driver-login-checking {
+  color: #526277;
+  margin: 34px 0;
+}
+@media (max-width: 820px) {
+  .driver-login-shell {
+    grid-template-columns: 1fr;
+    max-width: 440px;
+    gap: 20px;
+  }
+  .driver-login-intro {
+    padding: 8px 6px;
+  }
+  .driver-login-label {
+    margin-top: 26px;
+  }
+  .driver-login-intro h1 {
+    font-size: 36px;
+  }
+  .driver-login-intro p {
+    font-size: 13px;
+  }
+  .driver-login-card {
+    padding: 27px;
+  }
+  .driver-login-screen {
+    align-items: start;
+    padding-top: 32px;
+  }
+}
