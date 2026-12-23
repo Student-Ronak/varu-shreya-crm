@@ -1,0 +1,12 @@
+"use strict";
+const router = require("express").Router();
+const auth = require("../middleware/authMiddleware");
+const { authorizeModule } = require("../middleware/permissionMiddleware");
+const faq = require("../controllers/faqController");
+router.use(auth);
+router.get("/", authorizeModule("faqs", "can_view"), faq.list);
+router.get("/:id", authorizeModule("faqs", "can_view"), faq.getOne);
+router.post("/", authorizeModule("faqs", "can_add"), faq.create);
+router.put("/:id", authorizeModule("faqs", "can_edit"), faq.update);
+router.delete("/:id", authorizeModule("faqs", "can_delete"), faq.remove);
+module.exports = router;

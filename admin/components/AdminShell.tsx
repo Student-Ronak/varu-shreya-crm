@@ -12,6 +12,11 @@ import {
   X,
   LogOut,
   ChevronRight,
+  ChevronDown,
+  Globe,
+  Hotel,
+  ShieldCheck,
+  Layers,
   Bell,
   Search,
   UserRound,
@@ -23,7 +28,6 @@ import {
   BarChart3,
   ReceiptText,
   CalendarCheck2,
-  ChevronsLeft,
 } from "lucide-react";
 
 // ==========================================
@@ -33,34 +37,124 @@ import "./admin-shell.css";
 
 const normalize = (path: string) => path.replace(/\/+$/, "") || "/";
 
-// The menu items still come from authenticated permissions (tbl_admin_modules
-// via your existing auth API). This allow-list only limits which CRM modules
-// are visible for the current booking-workspace phase.
-const bookingWorkspaceKeys = new Set([
-  "dashboard",
-  "bookings",
-  "drivers",
-  "vehicles",
-  "payments",
-  "vehicle_calendar",
-  "reports",
-  "receipts",
-  "admin_users",
-  "roles",
-]);
+// Navigation is derived from modules returned by the authenticated auth API.
+// Do not maintain a manual allow-list for each new database module.
 
-const bookingWorkspaceRoutes = new Set([
-  "/dashboard",
-  "/bookings",
-  "/drivers",
-  "/vehicles",
-  "/payments",
-  "/vehicle-calendar",
-  "/reports",
-  "/receipts",
-  "/admin-users",
-  "/roles",
-]);
+// Grouping affects presentation only; permissions remain the source of access.
+const sidebarSections = [
+  {
+    title: "Booking Master",
+    keys: [
+      "bookings",
+      "booking",
+      "vehicles",
+      "drivers",
+      "payments",
+      "vehicle_calendar",
+      "reports",
+      "receipts",
+      "commissions",
+      "commission",
+      "expenses",
+      "expense",
+      "customers",
+      "customer",
+      "driver_advances",
+      "invoices",
+      "charges",
+      "fare_type",
+      "fare_types",
+    ],
+  },
+  {
+    title: "Website Master",
+    keys: [
+      "banners",
+      "banner",
+      "destinations",
+      "destination",
+      "packages",
+      "tour_packages",
+      "package_categories",
+      "categories",
+      "tour_categories",
+      "blog_categories",
+      "blog_category",
+      "blogs",
+      "blog",
+      "testimonials",
+      "testimonial",
+      "faqs",
+      "faq",
+      "enquiries",
+      "enquiry",
+      "states",
+      "cities",
+      "settings",
+    ],
+  },
+  {
+    title: "Hotel Master",
+    keys: [
+      "hotels",
+      "hotel",
+      "amenities",
+      "hotel_amenities",
+      "hotel_categories",
+      "room_types",
+    ],
+  },
+  {
+    title: "Taxi Master",
+    keys: [
+      "taxi_routes",
+      "taxi_listings",
+      "cab_type",
+      "cab_types",
+      "trip_type",
+      "trip_types",
+    ],
+  },
+  {
+    title: "Role & Permission",
+    keys: [
+      "roles",
+      "role",
+      "permissions",
+      "role_permissions",
+      "staff",
+      "admins",
+      "admin_users",
+      "users",
+      "modules",
+      "admin_modules",
+    ],
+  },
+];
+
+function sectionFor(key: string, route: string) {
+  const clean = (value: string) =>
+    value
+      .toLowerCase()
+      .replace(/^\/+|\/+$/g, "")
+      .replace(/-/g, "_");
+  return (
+    sidebarSections.find(
+      (section) =>
+        section.keys.includes(clean(key)) ||
+        section.keys.includes(clean(route)),
+    )?.title || "Other Modules"
+  );
+}
+
+const sectionIcons = {
+  "Booking Master": CalendarCheck2,
+  "Website Master": Globe,
+  "Hotel Master": Hotel,
+  "Taxi Master": CarFront,
+  "Role & Permission": ShieldCheck,
+  "Other Modules": Layers,
+};
 
 const moduleIcons = {
   dashboard: LayoutDashboard,
@@ -87,6 +181,10 @@ function AdminShellContent({ children }: { children: React.ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+  const [sectionOverride, setSectionOverride] = useState<{
+    path: string;
+    title: string | null;
+  } | null>(null);
 
   // ========================================
   // AUTHENTICATION
@@ -143,21 +241,15 @@ function AdminShellContent({ children }: { children: React.ReactNode }) {
 
   const current = normalize(pathname);
 
-  // Sidebar still shows only modules granted can_view.
+  // Show every module with a valid route and view permission. The backend
+  // provides module details from tbl_admin_modules and role permissions.
+  // Deduplicate by route without changing the server-provided ordering.
   const modules = permissions
-    .filter(
-      (p) =>
-        p.can_view &&
-        p.route &&
-        bookingWorkspaceKeys.has(p.module_key) &&
-        bookingWorkspaceRoutes.has(normalize(p.route)),
-    )
-    // Auth API normally returns tbl_admin_modules.sort_order order.
-    // Preserve that order; don't hardcode a different menu sequence.
+    .filter((p) => Boolean(p.can_view && p.route && normalize(p.route) !== "/"))
     .filter(
       (p, index, all) =>
         all.findIndex(
-          (item) => normalize(item.route!) === normalize(p.route!),
+          (item) => normalize(item.route || "/") === normalize(p.route || "/"),
         ) === index,
     );
 
@@ -200,6 +292,25 @@ function AdminShellContent({ children }: { children: React.ReactNode }) {
       (current === normalize(p.route) ||
         current.startsWith(`${normalize(p.route)}/`)),
   );
+
+  const activeSection =
+    activeModule && normalize(activeModule.route!) !== "/dashboard"
+      ? sectionFor(activeModule.module_key, activeModule.route!)
+      : null;
+  const openSection =
+    sectionOverride?.path === pathname ? sectionOverride.title : activeSection;
+
+  function toggleSection(title: string) {
+    if (collapsed) {
+      setCollapsed(false);
+      setSectionOverride({ path: pathname, title });
+      return;
+    }
+    setSectionOverride({
+      path: pathname,
+      title: openSection === title ? null : title,
+    });
+  }
 
   // Automatically label Add/Edit pages for every module.
   const moduleName = matchedModule?.module_name || "Workspace";
@@ -263,46 +374,132 @@ function AdminShellContent({ children }: { children: React.ReactNode }) {
         {/* SIDEBAR NAVIGATION */}
 
         <div className="vc-sidebar-scroll">
-          <div className="vc-side-label vs-booking-section-label">
-            BOOKING WORKSPACE
-          </div>
-
           <nav className="vc-navigation" aria-label="Admin navigation">
-            {modules.map((p) => {
-              const moduleRoute = normalize(p.route!);
+            {[
+              {
+                title: "Main Menu",
+                items: modules.filter(
+                  (p) =>
+                    p.module_key === "dashboard" ||
+                    normalize(p.route!) === "/dashboard",
+                ),
+              },
+              ...[
+                ...sidebarSections.map((section) => section.title),
+                "Other Modules",
+              ].map((title) => ({
+                title,
+                items: modules.filter(
+                  (p) =>
+                    p.module_key !== "dashboard" &&
+                    normalize(p.route!) !== "/dashboard" &&
+                    sectionFor(p.module_key, p.route!) === title,
+                ),
+              })),
+            ]
+              .filter((section) => section.items.length > 0)
+              .map((section) => {
+                const main = section.title === "Main Menu";
+                const expanded =
+                  main || (!collapsed && openSection === section.title);
+                const SectionIcon =
+                  sectionIcons[section.title as keyof typeof sectionIcons] ||
+                  Layers;
+                return (
+                  <div key={section.title} className="vc-nav-section">
+                    {!main && (
+                      <button
+                        type="button"
+                        title={section.title}
+                        aria-label={section.title}
+                        aria-expanded={expanded}
+                        onClick={() => toggleSection(section.title)}
+                        className={`vc-navitem vs-booking-navitem ${activeSection === section.title ? "vc-active" : ""}`}
+                        style={{
+                          width: "100%",
+                          border: 0,
+                          cursor: "pointer",
+                          textAlign: "left",
+                          fontWeight: 600,
+                          marginTop: 6,
+                        }}
+                      >
+                        <span className="vc-navglyph vs-booking-menu-icon">
+                          <SectionIcon size={18} strokeWidth={1.8} />
+                        </span>
+                        {!collapsed && (
+                          <>
+                            <span className="vc-navname" style={{ flex: 1 }}>
+                              {section.title}
+                            </span>
+                            <ChevronDown
+                              size={15}
+                              style={{
+                                flexShrink: 0,
+                                transform: expanded
+                                  ? "rotate(180deg)"
+                                  : "rotate(0deg)",
+                                transition: "transform 180ms ease",
+                              }}
+                            />
+                          </>
+                        )}
+                      </button>
+                    )}
+                    {expanded && (
+                      <div
+                        style={{
+                          paddingLeft: main ? 0 : 12,
+                          marginLeft: main ? 0 : 12,
+                          borderLeft: main ? undefined : "1px solid #e2e8f0",
+                        }}
+                      >
+                        {section.items.map((p) => {
+                          const moduleRoute = normalize(p.route!);
 
-              const active =
-                current === moduleRoute ||
-                current.startsWith(`${moduleRoute}/`);
+                          const active =
+                            current === moduleRoute ||
+                            current.startsWith(`${moduleRoute}/`);
 
-              return (
-                <Link
-                  href={p.route!}
-                  key={p.module_id}
-                  title={p.module_name}
-                  className={`vc-navitem vs-booking-navitem ${active ? "vc-active" : ""}`}
-                  onClick={() => setMobileOpen(false)}
-                >
-                  <span
-                    aria-hidden="true"
-                    className="vc-navglyph vs-booking-menu-icon"
-                  >
-                    {(() => {
-                      const Icon =
-                        moduleIcons[p.module_key as keyof typeof moduleIcons] ||
-                        CalendarDays;
-                      return <Icon size={18} strokeWidth={1.8} />;
-                    })()}
-                  </span>
+                          return (
+                            <Link
+                              href={p.route!}
+                              key={p.module_id}
+                              title={p.module_name}
+                              className={`vc-navitem vs-booking-navitem ${active ? "vc-active" : ""}`}
+                              onClick={() => setMobileOpen(false)}
+                            >
+                              <span
+                                aria-hidden="true"
+                                className="vc-navglyph vs-booking-menu-icon"
+                              >
+                                {(() => {
+                                  const Icon =
+                                    moduleIcons[
+                                      p.module_key as keyof typeof moduleIcons
+                                    ] || CalendarDays;
+                                  return <Icon size={18} strokeWidth={1.8} />;
+                                })()}
+                              </span>
 
-                  <span className="vc-navname">{p.module_name}</span>
+                              <span className="vc-navname">
+                                {p.module_name}
+                              </span>
 
-                  {active && (
-                    <ChevronRight className="vc-navchevron" size={15} />
-                  )}
-                </Link>
-              );
-            })}
+                              {active && (
+                                <ChevronRight
+                                  className="vc-navchevron"
+                                  size={15}
+                                />
+                              )}
+                            </Link>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
 
             {modules.length === 0 && (
               <p className="vc-no-modules">No modules assigned.</p>

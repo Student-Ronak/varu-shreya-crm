@@ -39,6 +39,18 @@ const driverTripRoutes = require("./routes/driverTripRoutes");
 const driverCashbookRoutes = require("./routes/driverCashbookRoutes");
 const bookingSummaryRoutes = require("./routes/bookingSummaryRoutes");
 const staffManagementRoutes = require("./routes/staffManagementRoutes");
+const tourCategoryRoutes = require("./routes/tourCategoryRoutes");
+const tourPackageRoutes = require("./routes/tourPackageRoutes");
+const hotelRoutes = require("./routes/hotelRoutes");
+const blogRoutes = require("./routes/blogRoutes");
+const blogCategoryRoutes = require("./routes/blogCategoryRoutes");
+const taxiRouteRoutes = require("./routes/taxiRouteRoutes");
+const taxiListingRoutes = require("./routes/taxiListingRoutes");
+const faqRoutes = require("./routes/faqRoutes");
+const bannerRoutes = require("./routes/bannerRoutes");
+
+const testimonialRoutes = require("./routes/testimonialRoutes");
+const amenityRoutes = require("./routes/amenityRoutes");
 // Other CRM routes will be added later.
 
 // ====================================
@@ -176,7 +188,17 @@ app.use("/api/driver-trips", driverTripRoutes);
 app.use("/api/driver-trips", driverCashbookRoutes);
 app.use("/api/bookings", bookingSummaryRoutes);
 app.use("/api/staff-management", staffManagementRoutes);
-
+app.use("/api/tour-categories", tourCategoryRoutes);
+app.use("/api/tour-packages", tourPackageRoutes);
+app.use("/api/hotels", hotelRoutes);
+app.use("/api/blogs", blogRoutes);
+app.use("/api/blog-categories", blogCategoryRoutes);
+app.use("/api/taxi-routes", taxiRouteRoutes);
+app.use("/api/taxi-listings", taxiListingRoutes);
+app.use("/api/faqs", faqRoutes);
+app.use("/api/banners", bannerRoutes);
+app.use("/api/testimonials", testimonialRoutes);
+app.use("/api/amenities", amenityRoutes);
 // ====================================
 // FUTURE PUBLIC WEBSITE ROUTES
 // ====================================

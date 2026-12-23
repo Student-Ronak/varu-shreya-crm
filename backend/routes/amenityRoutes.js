@@ -1,0 +1,11 @@
+const router=require('express').Router();
+const auth=require('../middleware/authMiddleware');
+const {authorizeModule}=require('../middleware/permissionMiddleware');
+const c=require('../controllers/amenityController');
+router.use(auth);
+router.get('/',authorizeModule('amenities','can_view'),c.list);
+router.post('/',authorizeModule('amenities','can_add'),c.create);
+router.put('/:id',authorizeModule('amenities','can_edit'),c.update);
+router.patch("/:id/status",authorizeModule("amenities","can_status"),c.status);
+router.delete('/:id',authorizeModule('amenities','can_delete'),c.remove);
+module.exports=router;

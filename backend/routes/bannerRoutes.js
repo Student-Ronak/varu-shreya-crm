@@ -1,0 +1,12 @@
+const router=require('express').Router();
+const auth=require('../middleware/authMiddleware');
+const {authorizeModule}=require('../middleware/permissionMiddleware');
+const c=require('../controllers/bannerController');
+const {upload}=require('../middleware/bannerUpload');
+router.use(auth);
+router.get('/',authorizeModule('banners','can_view'),c.list);
+router.get('/:id',authorizeModule('banners','can_view'),c.one);
+router.post('/',authorizeModule('banners','can_add'),upload,c.create);
+router.put('/:id',authorizeModule('banners','can_edit'),upload,c.update);
+router.delete('/:id',authorizeModule('banners','can_delete'),c.remove);
+module.exports=router;

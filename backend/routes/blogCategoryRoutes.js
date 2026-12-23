@@ -1,0 +1,12 @@
+"use strict";
+const router = require("express").Router();
+const auth = require("../middleware/authMiddleware");
+const { authorizeModule } = require("../middleware/permissionMiddleware");
+const controller = require("../controllers/blogCategoryController");
+router.use(auth);
+router.get("/", authorizeModule("blog_categories", "can_view"), controller.list);
+router.get("/:id", authorizeModule("blog_categories", "can_view"), controller.getOne);
+router.post("/", authorizeModule("blog_categories", "can_add"), controller.create);
+router.put("/:id", authorizeModule("blog_categories", "can_edit"), controller.update);
+router.delete("/:id", authorizeModule("blog_categories", "can_delete"), controller.remove);
+module.exports = router;
