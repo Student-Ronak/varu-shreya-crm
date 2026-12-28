@@ -1,3 +1,7 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import DOMPurify from "dompurify";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -20,9 +24,11 @@ import {
   Target,
   Eye,
   Sparkles,
+  BusFront,
 } from "lucide-react";
+import { useWebsiteDetails } from "@/context/WebsiteDetailsContext";
 import TestimonialsSection from "@/components/TestimonialsSection";
-
+import WhyChooseVaruShreya from "@/components/WhyChooseVaruShreya";
 // Replace these illustrative destination images with brand-approved photography.
 const photos = {
   hero: "https://images.unsplash.com/photo-1477587458883-47145ed94245?auto=format&fit=crop&w=2000&q=85",
@@ -37,39 +43,39 @@ const photos = {
 const services = [
   {
     title: "Cabs & Transfers",
-    desc: "City rides and intercity journeys",
+    desc: "City rides, airport transfers and outstation journeys",
     icon: CarFront,
-    href: "/#search",
+    href: "/cabs",
   },
   {
-    title: "Hotels & Stays",
-    desc: "Travel-friendly accommodation options",
-    icon: Hotel,
-    href: "/#search",
-  },
-  {
-    title: "Tirth Yatra",
-    desc: "Spiritual journeys and sacred destinations",
-    icon: Landmark,
-    href: "/packages",
-  },
-  {
-    title: "Holiday Packages",
-    desc: "Tailored getaways across India",
+    title: "Tour Packages",
+    desc: "Holiday packages, pilgrimage tours and customised trips",
     icon: Compass,
     href: "/packages",
   },
   {
-    title: "Flights",
-    desc: "Flight planning and travel assistance",
-    icon: Plane,
-    href: "/#search",
+    title: "Hotels & Stays",
+    desc: "Comfortable accommodation at your favourite destinations",
+    icon: Hotel,
+    href: "/hotels",
   },
   {
-    title: "Trains & Buses",
-    desc: "Overland travel enquiry support",
+    title: "Flights",
+    desc: "Domestic and international flight bookings",
+    icon: Plane,
+    href: null,
+  },
+  {
+    title: "Trains",
+    desc: "Convenient railway ticket booking",
     icon: TrainFront,
-    href: "/#search",
+    href: null,
+  },
+  {
+    title: "Buses",
+    desc: "Intercity bus travel and ticket bookings",
+    icon: BusFront,
+    href: null,
   },
 ];
 
@@ -132,7 +138,61 @@ function Heading({
 
 const container = "mx-auto w-full max-w-[1320px] px-4 sm:px-6 lg:px-8";
 
+function MissionVisionDescription({
+  value,
+  loading,
+}: {
+  value?: string | null;
+  loading: boolean;
+}) {
+  const [html, setHtml] = useState("");
+
+  useEffect(() => {
+    setHtml(
+      DOMPurify.sanitize(value || "", {
+        ALLOWED_TAGS: [
+          "p",
+          "br",
+          "strong",
+          "b",
+          "em",
+          "i",
+          "u",
+          "s",
+          "ul",
+          "ol",
+          "li",
+          "blockquote",
+          "h2",
+          "h3",
+          "h4",
+        ],
+        ALLOWED_ATTR: [],
+        ALLOW_DATA_ATTR: false,
+        ALLOW_ARIA_ATTR: false,
+      }),
+    );
+  }, [value]);
+
+  const className =
+    "mt-5 max-w-[490px] whitespace-pre-line text-[13px] leading-[1.9] text-[#65768a] [&_p+p]:mt-2 [&_ul]:list-disc [&_ol]:list-decimal [&_ul]:pl-5 [&_ol]:pl-5";
+
+  if (loading) {
+    return <p className={className}>Loading...</p>;
+  }
+
+  if (!value) {
+    return <p className={className}>Details will be updated.</p>;
+  }
+
+  return (
+    <div className={className} dangerouslySetInnerHTML={{ __html: html }} />
+  );
+}
+
 export default function AboutPage() {
+  const { details, loading } = useWebsiteDetails();
+
   return (
     <main className="overflow-hidden bg-white">
       <section className="relative flex min-h-[225px] items-center justify-center overflow-hidden bg-[#102941] text-white sm:min-h-[250px]">
@@ -268,12 +328,6 @@ export default function AboutPage() {
           {/* LEFT CONTENT */}
           <div className="max-w-[620px]">
             {/* Eyebrow */}
-            <div className="mb-4 flex items-center gap-3">
-              <span className="h-[2px] w-7 bg-[#c39339]" />
-              <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#b98534]">
-                OUR STORY
-              </span>
-            </div>
 
             {/* Heading */}
             <h2 className="font-display max-w-[550px] text-[24px] font-bold leading-[1.25] tracking-[-0.025em] text-[#102941] sm:text-[27px] lg:text-[30px]">
@@ -283,18 +337,8 @@ export default function AboutPage() {
             </h2>
 
             {/* Intro */}
-            <p className="mt-4 max-w-[540px] text-[13px] leading-[1.85] text-[#63748a]">
-              We believe the best journeys start with understanding where you
-              want to go — and how you want to experience it.
-            </p>
-
-            {/* Description */}
-            <p className="mt-3 max-w-[540px] text-[13px] leading-[1.85] text-[#63748a]">
-              Our focus is to make it easier to explore transport, accommodation
-              and thoughtfully planned travel packages in one place. Whether
-              you're planning a spiritual journey or a relaxing holiday, we
-              believe travel planning should feel simple, comfortable and
-              personal.
+            <p className="mt-4 max-w-[540px] whitespace-pre-line text-[13px] leading-[1.85] text-[#63748a]">
+              {details?.about_short}
             </p>
 
             {/* Elegant quote */}
@@ -344,16 +388,6 @@ export default function AboutPage() {
         <div className={container}>
           {/* SECTION HEADING */}
           <div className="mx-auto mb-9 max-w-[650px] text-center">
-            <div className="mb-3 flex items-center justify-center gap-3">
-              <span className="h-[2px] w-7 bg-[#c39339]" />
-
-              <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#b98534]">
-                WHAT DRIVES US
-              </span>
-
-              <span className="h-[2px] w-7 bg-[#c39339]" />
-            </div>
-
             <h2 className="font-display text-[24px] font-bold leading-[1.25] tracking-[-0.025em] text-[#102941] sm:text-[27px] lg:text-[30px]">
               Our Mission <span className="text-[#bb8935]">& Vision</span>
             </h2>
@@ -382,17 +416,15 @@ export default function AboutPage() {
                   </span>
 
                   <h3 className="font-display mt-1 text-[21px] font-bold leading-tight text-[#102941] sm:text-[23px]">
-                    Our Mission
+                    {details?.mission_heading || "Our Mission"}
                   </h3>
                 </div>
               </div>
 
-              <p className="mt-5 max-w-[490px] text-[13px] leading-[1.9] text-[#65768a]">
-                To make travel planning simpler by bringing destinations,
-                comfortable stays and transportation options together with clear
-                information, personal guidance and dependable assistance
-                throughout the journey.
-              </p>
+              <MissionVisionDescription
+                value={details?.mission_description}
+                loading={loading}
+              />
 
               <div className="mt-6 flex flex-wrap gap-2 border-t border-[#e8edf0] pt-5">
                 {[
@@ -425,17 +457,15 @@ export default function AboutPage() {
                   </span>
 
                   <h3 className="font-display mt-1 text-[21px] font-bold leading-tight text-[#102941] sm:text-[23px]">
-                    Our Vision
+                    {details?.vision_heading || "Our Vision"}
                   </h3>
                 </div>
               </div>
 
-              <p className="mt-5 max-w-[490px] text-[13px] leading-[1.9] text-[#65768a]">
-                To create a trusted and accessible travel platform where
-                travellers can explore destinations, plan different journeys and
-                manage their travel experiences conveniently through one
-                connected service.
-              </p>
+              <MissionVisionDescription
+                value={details?.vision_description}
+                loading={loading}
+              />
 
               <div className="mt-6 flex flex-wrap gap-2 border-t border-[#e8edf0] pt-5">
                 {[
@@ -457,210 +487,103 @@ export default function AboutPage() {
       </section>
 
       {/* 4: SERVICES - THREE COLUMN CLEAN EDITORIAL LIST */}
-      <section
-        id="services"
-        className="bg-[#f7f9fb] py-12 md:py-16"
-        aria-labelledby="about-services-heading"
-      >
-        <div className={container}>
-          {/* SECTION HEADING */}
-          <div className="mx-auto mb-8 max-w-[650px] text-center">
-            <div className="mb-3 flex items-center justify-center gap-3">
-              <span className="h-[2px] w-7 bg-[#c39339]" />
 
-              <span className="text-[11px] font-bold uppercase tracking-[0.15em] text-[#b98534]">
-                WHAT WE OFFER
-              </span>
+      <div className="mx-auto w-full max-w-[1240px] px-4 sm:px-6 lg:px-8">
+        <div className="mb-7 text-center md:mb-9">
+          <h2 className="text-[25px] font-bold tracking-tight text-[#102941] md:text-[32px]">
+            Our Travel <span className="text-[#bb8935]">Services</span>
+          </h2>
 
-              <span className="h-[2px] w-7 bg-[#c39339]" />
-            </div>
+          <p className="mx-auto mt-2 max-w-xl text-[13px] leading-6 text-[#52657a]">
+            Explore comfortable cab journeys, customised tour packages and hotel
+            stays.
+          </p>
+        </div>
 
-            <h2
-              id="about-services-heading"
-              className="font-display text-[25px] font-bold leading-[1.25] tracking-[-0.025em] text-[#102941] sm:text-[28px] lg:text-[31px]"
-            >
-              Explore Our{" "}
-              <span className="text-[#bb8935]">Travel Services</span>
-            </h2>
+        {/* ACTIVE SERVICES */}
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {/* Existing services cards */}
+        </div>
 
-            <p className="mx-auto mt-3 max-w-[550px] text-[14px] leading-6 text-[#52657a]">
-              From everyday travel to memorable holidays, discover services
-              designed around your journey.
-            </p>
-          </div>
-
-          {/* SERVICES GRID */}
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {services.map((item) => {
+        {/* ACTIVE SERVICES */}
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {services
+            .filter((item) => item.href)
+            .map((item) => {
               const Icon = item.icon;
+
+              if (!item.href) return null;
 
               return (
                 <Link
-                  href={item.href}
                   key={item.title}
-                  className="group relative flex min-h-[205px] flex-col items-center justify-center rounded-[16px] border border-[#e0e6ec] bg-white px-5 py-6 text-center transition-all duration-300 hover:border-[#d3ae68] hover:bg-[#fffdf8]"
+                  href={item.href}
+                  className="group flex min-h-[190px] flex-col rounded-xl border border-[#dfe5eb] bg-white p-5 transition-colors hover:border-[#c9a65e]"
                 >
-                  {/* ICON */}
-                  <div className="flex h-[52px] w-[52px] items-center justify-center rounded-[14px] border border-[#f0dfbf] bg-[#fff4df] text-[#b98534] transition-colors group-hover:bg-[#f9e9c7]">
-                    <Icon size={25} strokeWidth={1.8} />
+                  <div className="flex items-center justify-between">
+                    <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-[#fff3dc] text-[#b98534]">
+                      <Icon size={24} strokeWidth={1.8} />
+                    </div>
+
+                    <div className="flex h-9 w-9 items-center justify-center rounded-full border border-[#e2e7ec] text-[#b98534] transition-colors group-hover:border-[#102941] group-hover:bg-[#102941] group-hover:text-white">
+                      <ArrowUpRight size={17} />
+                    </div>
                   </div>
 
-                  {/* TITLE */}
-                  <h3 className="mt-4 text-[16px] font-bold leading-6 text-[#102941]">
+                  <h3 className="mt-4 text-[17px] font-bold text-[#102941]">
                     {item.title}
                   </h3>
 
-                  {/* DESCRIPTION */}
-                  <p className="mt-2 max-w-[265px] text-[13px] leading-[1.7] text-[#52657a]">
+                  <p className="mt-1.5 text-[13px] leading-6 text-[#52657a]">
                     {item.desc}
                   </p>
 
-                  {/* BOTTOM LINK */}
-                  <span className="mt-4 inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#ae7d2d]">
-                    Explore Service
-                    <ArrowUpRight
-                      size={15}
-                      className="transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
-                    />
-                  </span>
+                  <div className="mt-auto pt-4">
+                    <div className="flex items-center justify-between border-t border-[#edf0f3] pt-3">
+                      <span className="text-[12px] font-semibold text-[#a67a29]">
+                        Explore Service
+                      </span>
+
+                      <ArrowUpRight size={14} className="text-[#a67a29]" />
+                    </div>
+                  </div>
                 </Link>
               );
             })}
-          </div>
-
-          {/* BOTTOM CTA */}
-          {/* <div className="mt-8 flex flex-wrap items-center justify-center gap-3 text-center">
-            <p className="text-[13px] text-[#607187]">
-              Looking for a personalised travel experience?
-            </p>
-
-            <Link
-              href="/#search"
-              className="inline-flex items-center gap-2 text-[13px] font-semibold text-[#ae7d2d] transition-colors hover:text-[#102941]"
-            >
-              Plan Your Journey
-              <ArrowUpRight size={15} />
-            </Link>
-          </div> */}
         </div>
-      </section>
 
-      {/* 5: WHY CHOOSE - FEATURE ROWS WITH PHOTO, NOT 4 MORE CARDS */}
+        {/* COMING SOON SERVICES */}
+        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {services
+            .filter((item) => !item.href)
+            .map((item) => {
+              const Icon = item.icon;
 
-      <section
-        id="why-choose-us"
-        className="bg-white py-12 md:py-16"
-        aria-labelledby="why-choose-heading"
-      >
-        <div
-          className={`${container} grid items-center gap-9 lg:grid-cols-[1.05fr_.95fr] lg:gap-12`}
-        >
-          {/* LEFT CONTENT */}
-          <div>
-            {/* Eyebrow */}
-            <div className="mb-4 flex items-center gap-3">
-              <span className="h-[2px] w-7 bg-[#c39339]" />
-              <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#b98534]">
-                WHY CHOOSE VARU SHREYA
-              </span>
-            </div>
-
-            {/* Heading */}
-            <h2
-              id="why-choose-heading"
-              className="font-display max-w-[550px] text-[24px] font-bold leading-[1.25] tracking-[-0.025em] text-[#102941] sm:text-[27px] lg:text-[30px]"
-            >
-              A better way to plan
-              <br className="hidden sm:block" />
-              <span className="text-[#bb8935]"> your travel.</span>
-            </h2>
-
-            <p className="mt-3 max-w-[520px] text-[13px] leading-[1.85] text-[#63748a]">
-              Thoughtful planning, flexible travel choices and personal
-              assistance to make every journey more convenient.
-            </p>
-
-            {/* FEATURES */}
-            <div className="mt-6 grid gap-x-6 sm:grid-cols-2">
-              {advantages.map((item) => {
-                const Icon = item.icon;
-
-                return (
-                  <div
-                    key={item.title}
-                    className="flex items-start gap-3.5 border-t border-[#e6e9ec] py-4"
-                  >
-                    <div className="flex h-[43px] w-[43px] shrink-0 items-center justify-center rounded-[11px] border border-[#f1e1c2] bg-[#fff5e3] text-[#b98534]">
-                      <Icon size={21} strokeWidth={1.8} />
-                    </div>
-
-                    <div className="min-w-0 pt-0.5">
-                      <h3 className="text-[14px] font-bold leading-5 text-[#102941] sm:text-[15px]">
-                        {item.title}
-                      </h3>
-
-                      <p className="mt-1.5 text-[13px] leading-[1.7] text-[#63748a]">
-                        {item.desc}
-                      </p>
-                    </div>
+              return (
+                <div
+                  key={item.title}
+                  className="flex items-center gap-4 rounded-xl border border-[#e0e6ec] bg-white px-4 py-4"
+                >
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-[#f0f3f6] text-[#8492a1]">
+                    <Icon size={22} strokeWidth={1.7} />
                   </div>
-                );
-              })}
-            </div>
 
-            {/* CTA */}
-            <Link
-              href="/packages"
-              className="mt-5 inline-flex h-[42px] items-center gap-2 rounded-lg bg-[#102941] px-5 text-[12px] font-semibold text-white transition-colors hover:bg-[#1c4565]"
-            >
-              Explore Our Packages
-              <ArrowUpRight size={15} />
-            </Link>
-          </div>
+                  <div className="min-w-0 flex-1">
+                    <h3 className="text-[14px] font-bold text-[#102941]">
+                      {item.title}
+                    </h3>
 
-          {/* RIGHT IMAGE */}
-          <div className="relative pb-5">
-            <div className="relative h-[310px] overflow-hidden rounded-[17px] bg-[#e9eff2] sm:h-[370px] lg:h-[410px]">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={photos.experience}
-                alt="Scenic coastal holiday destination in India"
-                loading="lazy"
-                className="h-full w-full object-cover object-center"
-              />
-
-              {/* Subtle overlay */}
-              <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#061c30]/85 via-[#061c30]/20 to-transparent px-6 pb-8 pt-28">
-                <p className="text-[10px] font-bold uppercase tracking-[0.15em] text-[#eac16b]">
-                  DISCOVER INDIA
-                </p>
-
-                <p className="font-display mt-2 text-[21px] font-semibold leading-tight text-white sm:text-[24px]">
-                  Your next story
-                  <br />
-                  starts here.
-                </p>
-              </div>
-            </div>
-
-            {/* Floating detail */}
-            <div className="absolute bottom-0 left-5 flex items-center gap-3 rounded-xl border border-[#ebe5d8] bg-white px-4 py-3 shadow-[0_8px_22px_rgba(16,44,71,0.07)] sm:-left-3">
-              <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#fff2da] text-[#b98534]">
-                <HeartHandshake size={20} strokeWidth={1.8} />
-              </span>
-
-              <div>
-                <p className="text-[12px] font-bold text-[#102941]">
-                  Travel Made Personal
-                </p>
-                <p className="mt-0.5 text-[11px] text-[#718096]">
-                  Guidance for your journey
-                </p>
-              </div>
-            </div>
-          </div>
+                    <p className="mt-1 text-[11px] font-medium text-[#a67a29]">
+                      Coming Soon
+                    </p>
+                  </div>
+                </div>
+              );
+            })}
         </div>
-      </section>
+      </div>
+
+      <WhyChooseVaruShreya />
     </main>
   );
 }

@@ -1,224 +1,322 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+
 import { Swiper, SwiperSlide } from "swiper/react";
-import type { Swiper as SwiperInstance } from "swiper";
 import { Autoplay } from "swiper/modules";
-import { ArrowRight, CalendarDays } from "lucide-react";
+
+import { ArrowRight, CalendarDays, ImageIcon } from "lucide-react";
+
 import "swiper/css";
 
-type BlogCategory = "Travel Guides" | "Travel Tips" | "Destinations";
-type Blog = {
+const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000")
+  .replace(/\/+$/, "")
+  .replace(/\/api$/, "");
+
+type BlogCategory = {
   id: number;
-  title: string;
-  excerpt: string;
-  category: BlogCategory;
-  date: string;
-  image: string;
-  alt: string;
-  href?: string;
+  name: string;
+  slug: string;
 };
 
-// Demo content only. Replace with real posts or CMS data later.
-const blogs: Blog[] = [
-  {
-    id: 1,
-    title: "A Complete Guide to Planning Your Char Dham Yatra",
-    excerpt:
-      "How to plan your route, travel dates and essentials for a comfortable pilgrimage.",
-    category: "Travel Guides",
-    date: "10 Nov 2026",
-    image:
-      "https://images.unsplash.com/photo-1606293926075-69a00dbfde81?auto=format&fit=crop&w=1000&q=85",
-    alt: "Mountain pilgrimage destination in India",
-  },
-  {
-    id: 2,
-    title: "Best Places to Explore in Jaipur",
-    excerpt:
-      "Discover royal architecture, colorful markets and unforgettable local experiences.",
-    category: "Destinations",
-    date: "08 Nov 2026",
-    image:
-      "https://images.unsplash.com/photo-1599661046827-dacff0c0f09a?auto=format&fit=crop&w=1000&q=85",
-    alt: "Historic Jaipur architecture",
-  },
-  {
-    id: 3,
-    title: "Things to Know Before Visiting Agra",
-    excerpt:
-      "Simple tips for sightseeing, local transport and getting the most out of your visit.",
-    category: "Travel Tips",
-    date: "05 Nov 2026",
-    image:
-      "https://images.unsplash.com/photo-1564507592333-c60657eea523?auto=format&fit=crop&w=1000&q=85",
-    alt: "The Taj Mahal in Agra",
-  },
-  {
-    id: 4,
-    title: "A Relaxing Kerala Holiday: What to Include",
-    excerpt:
-      "From backwaters to green landscapes, build an easy and memorable itinerary.",
-    category: "Destinations",
-    date: "02 Nov 2026",
-    image:
-      "https://images.unsplash.com/photo-1602216056096-3b40cc0c9944?auto=format&fit=crop&w=1000&q=85",
-    alt: "Kerala backwaters and tropical scenery",
-  },
-  {
-    id: 5,
-    title: "How to Choose the Right Cab for Your Trip",
-    excerpt:
-      "A practical guide to choosing a comfortable vehicle for your travel group.",
-    category: "Travel Tips",
-    date: "30 Oct 2026",
-    image:
-      "https://images.unsplash.com/photo-1488646953014-85cb44e25828?auto=format&fit=crop&w=1000&q=85",
-    alt: "Travel planning essentials",
-  },
-  {
-    id: 6,
-    title: "A First-Timer’s Guide to Goa",
-    excerpt: "Enjoy the beaches, local sights and a laid-back coastal getaway.",
-    category: "Travel Guides",
-    date: "28 Oct 2026",
-    image:
-      "https://images.unsplash.com/photo-1512343879784-a960bf40e7f2?auto=format&fit=crop&w=1000&q=85",
-    alt: "Beach destination in Goa",
-  },
-];
+type Blog = {
+  id: number;
+  category_id: number | null;
+  heading: string;
+  url: string;
+  short_des: string | null;
+  image: string | null;
+  created_at: string;
+  category_name: string | null;
+  category_slug: string | null;
+};
 
-const tabs = ["All", "Travel Guides", "Travel Tips", "Destinations"] as const;
-type Tab = (typeof tabs)[number];
-const fallbackImage =
-  "https://images.unsplash.com/photo-1488646953014-85cb44e25828?auto=format&fit=crop&w=1000&q=80";
+type BlogResponse = {
+  success: boolean;
+  categories: BlogCategory[];
+  blogs: Blog[];
+  message?: string;
+};
+
+// =======================================
+// HELPERS
+// =======================================
+
+function imageUrl(image: string | null) {
+  if (!image) return "";
+
+  return `${API_URL}/uploads/blogs/${encodeURIComponent(image)}`;
+}
+
+function formatDate(date: string) {
+  if (!date) return "";
+
+  const parsed = new Date(date);
+
+  if (Number.isNaN(parsed.getTime())) return "";
+
+  return new Intl.DateTimeFormat("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    timeZone: "Asia/Kolkata",
+  }).format(parsed);
+}
+
+// =======================================
+// BLOG CARD
+// =======================================
 
 function BlogCard({ blog }: { blog: Blog }) {
+  const [imageError, setImageError] = useState(false);
+
+  const href = `/blogs/${encodeURIComponent(blog.url)}`;
+
   return (
-    <article className="group flex h-full flex-col overflow-hidden rounded-[14px] border border-[#e0e7ee] bg-white transition-colors hover:border-[#b9cddd]">
-      <div className="relative h-[175px] overflow-hidden bg-[#eaf0f4] sm:h-[185px]">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={blog.image}
-          alt={blog.alt}
-          loading="lazy"
-          onError={(event) => {
-            const img = event.currentTarget;
-            if (img.src !== fallbackImage) img.src = fallbackImage;
-          }}
-          className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.035]"
-        />
-        <span className="absolute left-3 top-3 rounded-md border border-white/75 bg-white/95 px-2.5 py-1.5 text-[10px] font-semibold text-[#17344f]">
-          {blog.category}
-        </span>
-      </div>
-      <div className="flex flex-1 flex-col px-4 pb-4 pt-3.5">
-        <p className="flex items-center gap-1.5 text-[11px] text-[#7b8da4]">
-          <CalendarDays size={13} /> {blog.date}
+    <article className="group flex w-full min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-[#e0e7ee] bg-white transition-colors duration-300 hover:border-[#c9a15c]">
+      {/* Blog Image */}
+      <Link
+        href={href}
+        className="relative block h-[190px] w-full shrink-0 overflow-hidden bg-[#eef3f7] sm:h-[205px]"
+      >
+        {blog.image && !imageError ? (
+          /* eslint-disable-next-line @next/next/no-img-element */
+          <img
+            src={imageUrl(blog.image)}
+            alt={blog.heading}
+            loading="lazy"
+            onError={() => setImageError(true)}
+            className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
+          />
+        ) : (
+          <div className="flex h-full w-full items-center justify-center bg-slate-100">
+            <ImageIcon size={36} strokeWidth={1.2} className="text-slate-400" />
+          </div>
+        )}
+
+        {/* Image Overlay */}
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/15 to-transparent" />
+
+        {/* Category */}
+        {blog.category_name && (
+          <span className="absolute left-3 top-3 rounded-md bg-white px-3 py-1.5 text-[10px] font-semibold text-[#102941]">
+            {blog.category_name}
+          </span>
+        )}
+      </Link>
+
+      {/* Blog Content */}
+      <div className="flex flex-1 flex-col px-4 pb-3 pt-3.5">
+        {/* Date */}
+        <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
+          <CalendarDays size={13} className="text-[#b98534]" />
+
+          <span>{formatDate(blog.created_at)}</span>
+        </div>
+
+        {/* Blog Heading */}
+        <Link href={href} className="mt-2 block">
+          <h3 className="line-clamp-2  text-[14px] font-bold leading-[22px] text-[#102941] transition-colors group-hover:text-[#b98534]">
+            {blog.heading}
+          </h3>
+        </Link>
+
+        {/* Description */}
+        <p className="mt-1.5 line-clamp-2 min-h-[42px] text-[13px] leading-[21px] text-slate-500">
+          {blog.short_des || ""}
         </p>
-        <h3 className="mt-2 line-clamp-2 min-h-[42px] text-[15px] font-bold leading-[21px] text-[#102941]">
-          {blog.title}
-        </h3>
-        <p className="mt-2 line-clamp-2 min-h-[38px] text-[12px] leading-[19px] text-[#61748a]">
-          {blog.excerpt}
-        </p>
+
+        {/* Fixed Bottom Footer */}
         <div className="mt-auto pt-4">
-          {blog.href ? (
-            <Link
-              href={blog.href}
-              className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#ab741e] hover:underline"
-            >
-              Read Article <ArrowRight size={14} />
-            </Link>
-          ) : (
-            <span className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[#8a9bae]">
-              Article coming soon <ArrowRight size={14} />
+          <Link
+            href={href}
+            className="flex items-center justify-between gap-3 border-t border-[#e8edf2] pt-3 text-[12px] font-semibold text-[#102941] transition-colors hover:text-[#b98534]"
+          >
+            <span>Read Article</span>
+
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-[#e8dfce] bg-[#fffaf1] text-[#b98534] transition-colors group-hover:border-[#f3bf42] group-hover:bg-[#f3bf42] group-hover:text-[#102941]">
+              <ArrowRight size={15} />
             </span>
-          )}
+          </Link>
         </div>
       </div>
     </article>
   );
 }
+// =======================================
+// BLOG SKELETON
+// =======================================
+
+function BlogSkeleton() {
+  return (
+    <div className="animate-pulse overflow-hidden rounded-xl border border-slate-200">
+      <div className="h-[200px] bg-slate-100" />
+
+      <div className="space-y-3 p-4">
+        <div className="h-3 w-24 rounded bg-slate-100" />
+        <div className="h-4 w-full rounded bg-slate-200" />
+        <div className="h-4 w-3/4 rounded bg-slate-200" />
+        <div className="h-3 w-full rounded bg-slate-100" />
+        <div className="h-3 w-2/3 rounded bg-slate-100" />
+        <div className="h-4 w-24 rounded bg-slate-200" />
+      </div>
+    </div>
+  );
+}
+
+// =======================================
+// MAIN BLOG SECTION
+// =======================================
 
 export default function BlogSection() {
-  const [activeTab, setActiveTab] = useState<Tab>("All");
-  const [mounted, setMounted] = useState(false);
-  const swiperRef = useRef<SwiperInstance | null>(null);
+  const [blogs, setBlogs] = useState<Blog[]>([]);
+  const [categories, setCategories] = useState<BlogCategory[]>([]);
+  const [activeTab, setActiveTab] = useState("all");
 
-  // Do not instantiate Swiper during Next.js server prerender.
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  // Fetch public blogs and categories
   useEffect(() => {
-    setMounted(true);
+    const controller = new AbortController();
+
+    async function fetchBlogs() {
+      try {
+        setLoading(true);
+        setError("");
+
+        const response = await fetch(`${API_URL}/api/public/blogs`, {
+          cache: "no-store",
+          signal: controller.signal,
+        });
+
+        const data: BlogResponse = await response.json();
+
+        if (!response.ok || !data.success) {
+          throw new Error(data.message || "Unable to fetch blogs");
+        }
+
+        if (!controller.signal.aborted) {
+          setBlogs(data.blogs || []);
+          setCategories(data.categories || []);
+        }
+      } catch {
+        if (!controller.signal.aborted) {
+          setError("Unable to load travel blogs.");
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      }
+    }
+
+    fetchBlogs();
+
+    return () => controller.abort();
   }, []);
 
-  const filteredBlogs = useMemo(
-    () =>
-      activeTab === "All"
-        ? blogs
-        : blogs.filter((blog) => blog.category === activeTab),
-    [activeTab],
+  // Dynamic Category Tabs
+  const tabs = useMemo(
+    () => [
+      { id: "all", name: "All" },
+      ...categories.map((category) => ({
+        id: String(category.id),
+        name: category.name,
+      })),
+    ],
+    [categories],
   );
+
+  // Category-wise Filtering
+  const filteredBlogs = useMemo(() => {
+    if (activeTab === "all") {
+      return blogs;
+    }
+
+    return blogs.filter((blog) => String(blog.category_id) === activeTab);
+  }, [blogs, activeTab]);
 
   return (
     <section
       id="blogs"
       aria-labelledby="blog-heading"
-      className="w-full bg-white py-6 md:py-6"
+      className="w-full bg-white py-4 md:py-4"
     >
       <div className="mx-auto w-full max-w-[1440px] px-4 sm:px-6 lg:px-8">
+        {/* Section Heading */}
         <div className="text-center">
           <h2
             id="blog-heading"
-            className="mt-3 text-[23px] font-bold tracking-tight text-[#102941] md:text-[29px]"
+            className="text-[24px] font-bold tracking-tight text-[#102941] md:text-[29px]"
           >
             Travel Blogs &amp; Guides
           </h2>
+
           <p className="mx-auto mt-2 max-w-[540px] text-[13px] leading-6 text-slate-500">
             Helpful guides, destination stories and practical travel advice.
           </p>
         </div>
 
-        <div className="relative mt-6 flex flex-wrap items-center justify-center gap-2">
-          {tabs.map((tab) => (
-            <button
-              type="button"
-              key={tab}
-              aria-pressed={activeTab === tab}
-              onClick={() => setActiveTab(tab)}
-              className={`rounded-lg border px-4 py-2 text-[12px] font-semibold transition-colors ${
-                activeTab === tab
-                  ? "border-[#e9b21d] bg-[#f6c52f] text-[#102941]"
-                  : "border-[#dfe6ed] bg-white text-[#38516a] hover:border-[#ddb96e]"
-              }`}
-            >
-              {tab}
-            </button>
-          ))}
-        </div>
-
-        {/* Server-safe initial cards; replaced by Swiper only after hydration. */}
-        {!mounted ? (
-          <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {filteredBlogs.slice(0, 4).map((blog) => (
-              <BlogCard key={blog.id} blog={blog} />
+        {/* Category Tabs */}
+        {!loading && !error && (
+          <div className="mb-5 mt-5 flex justify-start gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:justify-center">
+            {tabs.map((tab) => (
+              <button
+                type="button"
+                key={tab.id}
+                aria-pressed={activeTab === tab.id}
+                onClick={() => setActiveTab(tab.id)}
+                className={`shrink-0 whitespace-nowrap rounded-md border px-4 py-2.5 text-[12px] font-semibold transition-colors ${
+                  activeTab === tab.id
+                    ? "border-[#e9b21d] bg-[#f6c52f] text-[#102941]"
+                    : "border-[#dfe6ed] bg-white text-[#38516a] hover:border-[#ddb96e] hover:bg-[#fffaf0]"
+                }`}
+              >
+                {tab.name}
+              </button>
             ))}
           </div>
-        ) : (
+        )}
+
+        {/* Loading State */}
+        {loading && (
+          <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {Array.from({ length: 4 }).map((_, index) => (
+              <BlogSkeleton key={index} />
+            ))}
+          </div>
+        )}
+
+        {/* Error State */}
+        {!loading && error && (
+          <div className="py-10 text-center text-sm text-slate-500">
+            {error}
+          </div>
+        )}
+
+        {/* Empty State */}
+        {!loading && !error && filteredBlogs.length === 0 && (
+          <div className="rounded-lg border border-dashed border-slate-200 py-12 text-center">
+            <p className="text-sm font-medium text-slate-500">
+              No blogs available in this category.
+            </p>
+          </div>
+        )}
+
+        {/* Dynamic Blog Swiper */}
+        {!loading && !error && filteredBlogs.length > 0 && (
           <Swiper
             key={activeTab}
             modules={[Autoplay]}
-            onSwiper={(swiper) => {
-              swiperRef.current = swiper;
-            }}
-            slidesPerView={1}
-            spaceBetween={16}
-            breakpoints={{
-              640: { slidesPerView: 2, spaceBetween: 16 },
-              1024: { slidesPerView: 3, spaceBetween: 18 },
-              1280: { slidesPerView: 4, spaceBetween: 18 },
-            }}
+            slidesPerView={1.12}
+            spaceBetween={14}
+            speed={650}
+            grabCursor={filteredBlogs.length > 1}
+            watchOverflow
             loop={filteredBlogs.length > 4}
+            rewind={filteredBlogs.length <= 4}
             autoplay={
               filteredBlogs.length > 1
                 ? {
@@ -228,9 +326,25 @@ export default function BlogSection() {
                   }
                 : false
             }
-            speed={650}
-            grabCursor
-            className="mt-3 !pb-1"
+            breakpoints={{
+              480: {
+                slidesPerView: 1.5,
+                spaceBetween: 14,
+              },
+              640: {
+                slidesPerView: 2,
+                spaceBetween: 16,
+              },
+              1024: {
+                slidesPerView: 3,
+                spaceBetween: 18,
+              },
+              1280: {
+                slidesPerView: 4,
+                spaceBetween: 18,
+              },
+            }}
+            className="mt-3 !pb-1 [&_.swiper-wrapper]:items-stretch"
           >
             {filteredBlogs.map((blog) => (
               <SwiperSlide key={blog.id} className="!h-auto">

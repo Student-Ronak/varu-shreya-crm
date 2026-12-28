@@ -1,168 +1,377 @@
 "use client";
-
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { Swiper, SwiperSlide } from "swiper/react";
 import type { Swiper as SwiperInstance } from "swiper";
-import "swiper/css";
+import { Autoplay } from "swiper/modules";
 import {
   ArrowRight,
-  BusFront,
   CarFront,
   ChevronLeft,
   ChevronRight,
-  MessageCircle,
-  Plane,
-  TrainFront,
+  Clock3,
+  Route as RouteIcon,
 } from "lucide-react";
-import { routes } from "@/lib/data";
-
-type RouteType = "Cabs" | "Trains" | "Flights" | "Buses";
-type Route = { from: string; to: string; type: RouteType; price: string };
-
-const routePhotos: Record<string, string> = {
-  "Delhi-Agra-Trains":
-    "https://images.unsplash.com/photo-1564507592333-c60657eea523?auto=format&fit=crop&w=1000&q=85",
-  "Agra-Jaipur-Cabs":
-    "https://images.unsplash.com/photo-1599661046827-dacff0c0f09a?auto=format&fit=crop&w=1000&q=85",
-  "Delhi-Mumbai-Flights":
-    "https://images.unsplash.com/photo-1570168007204-dfb528c6958f?auto=format&fit=crop&w=1000&q=85",
-  "Mumbai-Pune-Buses":
-    "https://images.unsplash.com/photo-1500534623283-312aade485b7?auto=format&fit=crop&w=1000&q=85",
-  "Delhi-Haridwar-Trains":
-    "https://images.unsplash.com/photo-1606293926075-69a00dbfde81?auto=format&fit=crop&w=1000&q=85",
-  "Delhi-Goa-Flights":
-    "https://images.unsplash.com/photo-1512343879784-a960bf40e7f2?auto=format&fit=crop&w=1000&q=85",
-  "Bengaluru-Chennai-Flights":
-    "https://images.unsplash.com/photo-1595658658481-d53d3f999875?auto=format&fit=crop&w=1000&q=85",
-  "Delhi-Dehradun-Flights":
-    "https://images.unsplash.com/photo-1500534623283-312aade485b7?auto=format&fit=crop&w=1000&q=85",
+import "swiper/css";
+const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000")
+  .replace(/\/+$/, "")
+  .replace(/\/api$/, "");
+const ROUTES_API = `${API_URL}/api/public/taxi-routes/popular`;
+const IMAGE_URL = `${API_URL}/uploads/taxi-routes`;
+type TaxiRoute = {
+  id: number;
+  name: string;
+  slug: string;
+  short_description: string | null;
+  trip_type_id: number;
+  trip_type_name: string | null;
+  pickup_city_name: string | null;
+  drop_city_name: string | null;
+  distance_km: number | string | null;
+  duration_minutes: number | null;
+  image: string | null;
+  sort_order: number;
+  is_active: number;
 };
-const fallbackPhoto =
-  "https://images.unsplash.com/photo-1488646953014-85cb44e25828?auto=format&fit=crop&w=1000&q=85";
-const extraRoutes: Route[] = [
-  { from: "Delhi", to: "Haridwar", type: "Trains", price: "Ask for fares" },
-  { from: "Delhi", to: "Goa", type: "Flights", price: "Ask for fares" },
-  { from: "Bengaluru", to: "Chennai", type: "Flights", price: "Ask for fares" },
-  { from: "Delhi", to: "Dehradun", type: "Flights", price: "Ask for fares" },
-];
-const popularRoutes = [...(routes as Route[]), ...extraRoutes];
-const iconMap = {
-  Cabs: CarFront,
-  Trains: TrainFront,
-  Flights: Plane,
-  Buses: BusFront,
-};
-const whatsappNumber = (process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || "").replace(
-  /\D/g,
-  "",
-);
+function formatDuration(minutes: number | null) {
+  if (!minutes || !Number.isFinite(Number(minutes)) || minutes <= 0) return "";
 
-function whatsappHref(route: Route) {
-  const msg = `Hello Varu Shreya, I would like to enquire about ${route.from} to ${route.to} by ${route.type}. Please share available options, fares and details.`;
-  return `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(msg)}`;
+  const hours = Math.floor(minutes / 60);
+  const mins = minutes % 60;
+
+  return [hours > 0 ? `${hours}h` : "", mins > 0 ? `${mins}m` : ""]
+    .filter(Boolean)
+    .join(" ");
 }
+function getImageUrl(image: string) {
+  return `${IMAGE_URL}/${encodeURIComponent(image)}`;
+}
+function RouteCard({ route }: { route: TaxiRoute }) {
+  const [imageError, setImageError] = useState(false);
+  const duration = formatDuration(route.duration_minutes);
+  const distance = Number(route.distance_km);
+  const hasDistance = Number.isFinite(distance) && distance > 0;
 
+  return (
+    <article className="popular-route-card group flex h-full flex-col overflow-hidden rounded-2xl border bg-white">
+      {/* Destination photograph */}
+      <div className="popular-route-photo relative aspect-[16/10] overflow-hidden bg-[#edf1f4]">
+        {route.image && !imageError ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={getImageUrl(route.image)}
+            alt={route.name}
+            loading="lazy"
+            onError={() => setImageError(true)}
+            className="popular-route-img block h-full w-full object-cover"
+          />
+        ) : (
+          <div className="popular-route-placeholder flex h-full w-full items-center justify-center">
+            <div className="flex h-[70px] w-[70px] items-center justify-center rounded-full border border-white/30 bg-white/10 text-[#f7d391]">
+              <CarFront size={35} strokeWidth={1.4} aria-hidden="true" />
+            </div>
+            <span className="sr-only">Route photo unavailable</span>
+          </div>
+        )}
+
+        <div
+          aria-hidden="true"
+          className="popular-route-image-shade pointer-events-none absolute inset-0"
+        />
+        <span className="popular-route-badge absolute left-3 top-3 inline-flex max-w-[90%] items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-semibold text-white">
+          <CarFront
+            size={13}
+            className="shrink-0 text-[#f4cd81]"
+            aria-hidden="true"
+          />
+          <span className="truncate">{route.trip_type_name || "Taxi"}</span>
+        </span>
+      </div>
+
+      {/* Compact card content */}
+      <div className="popular-route-body flex flex-1 flex-col px-4 pb-4 pt-4 sm:px-[18px] sm:pb-[18px]">
+        <h3 className="text-[17px] font-bold leading-snug tracking-[-0.025em] text-[#102941] sm:text-[18px]">
+          {route.name}
+        </h3>
+
+        {route.short_description?.trim() && (
+          <p className="mt-2 line-clamp-2 text-[13px] leading-5 text-[#586879]">
+            {route.short_description}
+          </p>
+        )}
+
+        <div className="mt-auto pt-3">
+          <div className="popular-route-metrics flex min-h-10 flex-wrap items-center justify-between gap-x-2 gap-y-1 rounded-lg px-2.5 py-2 text-[12px] font-semibold text-[#243c50]">
+            {hasDistance && (
+              <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                <span className="popular-route-metric-icon">
+                  <RouteIcon size={14} strokeWidth={1.8} aria-hidden="true" />
+                </span>
+                {distance} km
+              </span>
+            )}
+            {duration && (
+              <span className="ml-auto inline-flex items-center gap-1.5 whitespace-nowrap">
+                <span className="popular-route-metric-icon">
+                  <Clock3 size={14} strokeWidth={1.8} aria-hidden="true" />
+                </span>
+                {duration}
+              </span>
+            )}
+            {!hasDistance && !duration && (
+              <span className="text-slate-500">Enquire for trip details</span>
+            )}
+          </div>
+
+          <div className="mt-3">
+            <Link
+              href={`/cabs/${encodeURIComponent(route.slug)}`}
+              className="popular-route-cta group/button relative isolate inline-flex h-11 w-full items-center justify-center gap-2 overflow-hidden rounded-lg px-3 text-[13px] font-semibold text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b98534]"
+              aria-label={`View cabs for ${route.name}`}
+            >
+              View Cabs
+              <ArrowRight
+                size={14}
+                className="text-[#f5d28a] transition-transform group-hover/button:translate-x-1"
+                aria-hidden="true"
+              />
+            </Link>
+          </div>
+        </div>
+      </div>
+    </article>
+  );
+}
+function RouteSkeleton() {
+  return (
+    <div className="animate-pulse overflow-hidden rounded-xl border border-[#e2e7eb] bg-white">
+      <div className="aspect-[16/10] bg-slate-200" />
+      <div className="space-y-3 p-4">
+        <div className="h-5 w-3/4 rounded bg-slate-200" />
+        <div className="h-9 rounded bg-slate-100" />
+        <div className="flex justify-between">
+          <div className="h-4 w-16 rounded bg-slate-200" />
+          <div className="h-4 w-12 rounded bg-slate-200" />
+        </div>
+        <div className="border-t border-slate-100 pt-3">
+          <div className="h-10 rounded-md bg-slate-200" />
+        </div>
+      </div>
+    </div>
+  );
+}
 export default function PopularRoutes() {
   const swiperRef = useRef<SwiperInstance | null>(null);
+
+  const [routes, setRoutes] = useState<TaxiRoute[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const [snapIndex, setSnapIndex] = useState(0);
+  const [snapCount, setSnapCount] = useState(1);
+
+  const [isBeginning, setIsBeginning] = useState(true);
+  const [isEnd, setIsEnd] = useState(false);
+  const [isLocked, setIsLocked] = useState(true);
+
+  // ====================================
+  // FETCH ROUTES
+  // ====================================
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    async function fetchRoutes() {
+      setLoading(true);
+      setError(null);
+      try {
+        const response = await fetch(ROUTES_API, {
+          method: "GET",
+          cache: "no-store",
+          signal: controller.signal,
+          headers: { Accept: "application/json" },
+        });
+
+        const data = await response.json().catch(() => null);
+
+        if (!response.ok) {
+          const message =
+            typeof data?.message === "string"
+              ? data.message
+              : response.statusText;
+          throw new Error(
+            `HTTP ${response.status}${message ? ": " + message : ""}`,
+          );
+        }
+
+        if (!data?.success || !Array.isArray(data.routes)) {
+          throw new Error("Invalid route response");
+        }
+
+        if (controller.signal.aborted) return;
+
+        setRoutes(
+          data.routes
+            .filter((route: TaxiRoute) => Number(route.is_active) === 1)
+            .sort(
+              (a: TaxiRoute, b: TaxiRoute) =>
+                Number(a.sort_order) - Number(b.sort_order) || b.id - a.id,
+            ),
+        );
+      } catch (err) {
+        if (controller.signal.aborted) return;
+        const message =
+          err instanceof Error ? err.message : "Unable to load routes";
+        console.warn("Popular Routes API:", ROUTES_API, message);
+        setError(message);
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
+      }
+    }
+
+    void fetchRoutes();
+    return () => controller.abort();
+  }, [attempt]);
+
+  // ====================================
+  // SWIPER NAVIGATION STATE
+  // ====================================
+
+  function updateNavigation(swiper: SwiperInstance) {
+    setIsBeginning(swiper.isBeginning);
+    setIsEnd(swiper.isEnd);
+    setIsLocked(swiper.isLocked);
+    setSnapIndex(swiper.snapIndex ?? 0);
+    setSnapCount(swiper.snapGrid?.length || 1);
+  }
+
+  if (!loading && !error && routes.length === 0) {
+    return null;
+  }
+
   return (
     <section
       id="popular-routes"
       aria-labelledby="popular-routes-title"
-      className="w-full bg-white py-10 md:py-14"
+      className="popular-routes-section relative isolate w-full py-4 md:py-10"
     >
-      <div className="w-full px-4 sm:px-6 lg:px-8">
-        {/* Heading is centered against the full section, independently of arrows. */}
-        <div className="relative mb-6 text-center md:mb-7">
-          <p className="text-[10px] font-semibold uppercase tracking-[.18em] text-[#b98534]">
-            TRAVEL DESTINATIONS
-          </p>
+      <div className="mx-auto w-full max-w-[1400px] px-4 sm:px-6 lg:px-8">
+        {/* SECTION HEADING */}
+
+        <div className="mb-6 text-center md:mb-8">
           <h2
             id="popular-routes-title"
-            className="mt-1.5 text-[23px] font-bold leading-tight tracking-tight text-[#102941] md:text-[28px]"
+            className="mt-2 text-[27px] font-bold leading-tight tracking-[-0.04em] text-[#102941] md:text-[36px]"
           >
-            Popular Routes
+            Popular Taxi <span className="text-[#9b6c25]">Routes</span>
           </h2>
-          <p className="mx-auto mt-2 max-w-xl text-[13px] leading-5 text-slate-500">
-            Discover popular routes and enquire for your next trip.
+
+          <p className="mx-auto mt-2 max-w-xl text-[13px] leading-5 text-slate-500 md:text-[14px]">
+            Discover your next destination with comfortable cab journeys.
           </p>
         </div>
-        <Swiper
-          onSwiper={(swiper) => {
-            swiperRef.current = swiper;
-          }}
-          slidesPerView={1}
-          spaceBetween={14}
-          loop={popularRoutes.length > 4}
-          speed={450}
-          grabCursor
-          breakpoints={{
-            640: { slidesPerView: 2, spaceBetween: 14 },
-            1024: { slidesPerView: 3, spaceBetween: 16 },
-            1280: { slidesPerView: 4, spaceBetween: 18 },
-          }}
-          className="!overflow-hidden"
-        >
-          {popularRoutes.map((route, index) => {
-            const Icon = iconMap[route.type];
-            const photo =
-              routePhotos[`${route.from}-${route.to}-${route.type}`] ??
-              fallbackPhoto;
-            return (
-              <SwiperSlide
-                key={`${route.from}-${route.to}-${route.type}-${index}`}
-                className="!h-auto"
+
+        {/* LOADING */}
+
+        {loading ? (
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {Array.from({ length: 4 }).map((_, index) => (
+              <div
+                key={index}
+                className={
+                  index === 0
+                    ? "block"
+                    : index === 1
+                      ? "hidden sm:block"
+                      : index === 2
+                        ? "hidden lg:block"
+                        : "hidden xl:block"
+                }
               >
-                <article className="flex h-full flex-col overflow-hidden rounded-xl border border-[#dbe3eb] bg-white transition-colors hover:border-[#cba366]">
-                  <div className="relative h-[175px] overflow-hidden bg-slate-100">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={photo}
-                      alt={`${route.to} travel destination`}
-                      loading="lazy"
-                      className="h-full w-full object-cover"
-                      onError={(event) => {
-                        if (
-                          !event.currentTarget.src.includes(
-                            "photo-1488646953014",
-                          )
-                        )
-                          event.currentTarget.src = fallbackPhoto;
-                      }}
-                    />
-                    <span className="absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-md bg-white/95 px-2.5 py-1.5 text-[11px] font-semibold text-[#102941]">
-                      <Icon size={14} className="text-[#b98534]" />
-                      {route.type}
-                    </span>
-                  </div>
-                  <div className="flex flex-1 flex-col p-4">
-                    <h3 className="flex items-center gap-2 text-[15px] font-bold text-[#102941]">
-                      <span className="truncate">{route.from}</span>
-                      <ArrowRight
-                        size={15}
-                        className="shrink-0 text-[#b98534]"
-                      />
-                      <span className="truncate">{route.to}</span>
-                    </h3>
-                    <p className="mt-1.5 text-xs text-slate-500">
-                      {route.price}
-                    </p>
-                    <div className="mt-4 border-t border-[#e7edf2] pt-3">
-                      <a
-                        href={whatsappHref(route)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex h-9 w-full items-center justify-center gap-2 rounded-md border border-[#cad8e5] bg-[#f8fafc] text-xs font-semibold text-[#102941] transition hover:border-[#bd8e41] hover:bg-[#fff9ed]"
-                      >
-                        <MessageCircle size={15} /> Enquire Now{" "}
-                        <ArrowRight size={14} />
-                      </a>
-                    </div>
-                  </div>
-                </article>
-              </SwiperSlide>
-            );
-          })}
-        </Swiper>
+                <RouteSkeleton />
+              </div>
+            ))}
+          </div>
+        ) : error ? (
+          <div
+            role="status"
+            className="rounded-xl border border-slate-200 bg-slate-50 p-6 text-center"
+          >
+            <p className="text-sm font-semibold text-[#102941]">
+              Popular routes are temporarily unavailable.
+            </p>
+            {process.env.NODE_ENV !== "production" && (
+              <div className="mt-2 break-all text-xs text-slate-500">
+                <p>{error}</p>
+                <p>{ROUTES_API}</p>
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={() => setAttempt((value) => value + 1)}
+              className="mt-4 rounded-lg bg-[#102941] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#203e55]"
+            >
+              Try Again
+            </button>
+          </div>
+        ) : (
+          <>
+            {/* ROUTES SWIPER */}
+
+            <Swiper
+              modules={[Autoplay]}
+              autoplay={{
+                delay: 3500,
+                disableOnInteraction: false,
+                pauseOnMouseEnter: true,
+                stopOnLastSlide: false,
+              }}
+              onSwiper={(swiper) => {
+                swiperRef.current = swiper;
+                updateNavigation(swiper);
+              }}
+              onSlideChange={updateNavigation}
+              onSnapIndexChange={updateNavigation}
+              onSnapGridLengthChange={updateNavigation}
+              onUpdate={updateNavigation}
+              onResize={updateNavigation}
+              onLock={updateNavigation}
+              onUnlock={updateNavigation}
+              slidesPerView={1.15}
+              spaceBetween={14}
+              speed={500}
+              grabCursor
+              watchOverflow
+              breakpoints={{
+                480: {
+                  slidesPerView: 1.5,
+                  spaceBetween: 14,
+                },
+                640: {
+                  slidesPerView: 2,
+                  spaceBetween: 16,
+                },
+                1024: {
+                  slidesPerView: 3,
+                  spaceBetween: 20,
+                },
+                1280: {
+                  slidesPerView: 4,
+                  spaceBetween: 20,
+                },
+              }}
+              className="popular-routes-swiper !px-2 !pt-2 !pb-7"
+            >
+              {routes.map((route) => (
+                <SwiperSlide key={route.id} className="!h-auto">
+                  <RouteCard route={route} />
+                </SwiperSlide>
+              ))}
+            </Swiper>
+
+            {/* NAVIGATION BUTTONS */}
+          </>
+        )}
       </div>
     </section>
   );

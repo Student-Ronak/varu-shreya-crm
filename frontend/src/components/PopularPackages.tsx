@@ -1,135 +1,468 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useWebsiteDetails } from "@/context/WebsiteDetailsContext";
 import {
   ArrowUpRight,
-  CalendarDays,
   Clock3,
   MapPin,
   MessageCircle,
   Check,
   ChevronRight,
+  ImageIcon,
+  Compass,
 } from "lucide-react";
-import { packages } from "@/lib/data";
 
-// Use your current site's destination photography for the static UI.
-// Replace these with locally optimised /public images before launch.
-const images: Record<string, string> = {
-  "char-dham-yatra-10-nights": "https://varushreya.com/images/yatra/char-dham.jpg",
-  "mathura-vrindavan-darshan": "https://varushreya.com/images/yatra/mathura-vrindavan.jpg",
-  "kashi-prayag-gaya-yatra": "https://varushreya.com/images/yatra/kashi.jpg",
-};
-const fallbackImage = "https://images.unsplash.com/photo-1488646953014-85cb44e25828?auto=format&fit=crop&w=1000&q=80";
-const departures: Record<string, string> = {
-  "char-dham-yatra-10-nights": "11 May 2027",
-  "mathura-vrindavan-darshan": "Flexible dates",
-  "kashi-prayag-gaya-yatra": "12 Oct 2027",
-};
-const highlights: Record<string, string[]> = {
-  "char-dham-yatra-10-nights": ["Stay included", "Meals", "Transfers"],
-  "mathura-vrindavan-darshan": ["Stay included", "Breakfast", "Private cab"],
-  "kashi-prayag-gaya-yatra": ["Stay included", "Meals", "Transfers"],
+const API_BASE = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000")
+  .replace(/\/+$/, "")
+  .replace(/\/api$/, "");
+
+// const WHATSAPP_NUMBER = (process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || "").replace(
+//   /\D/g,
+//   "",
+// );
+
+type Package = {
+  id: number;
+  title: string;
+  slug: string;
+  short_description: string | null;
+  duration_days: number;
+  duration_nights: number;
+  regular_price: string | number;
+  offer_price: string | number | null;
+  effective_price: string | number;
+  cover_image: string | null;
+  inclusions: string | null;
+  is_featured: number;
+  category_name: string | null;
+  state_name: string | null;
+  city_name: string | null;
+  discount_percentage?: number;
 };
 
-function PackagePhoto({ slug, name }: { slug: string; name: string }) {
+// ========================================
+// IMAGE URL
+// ========================================
+
+function getImageUrl(image: string | null) {
+  if (!image) return "";
+
+  if (/^https?:\/\//i.test(image)) {
+    return image;
+  }
+
+  const cleanImage = image.replace(/\\/g, "/").replace(/^\/+/, "");
+
+  if (cleanImage.startsWith("uploads/")) {
+    return `${API_BASE}/${cleanImage}`;
+  }
+
+  if (cleanImage.includes("/")) {
+    return `${API_BASE}/uploads/${cleanImage}`;
+  }
+
+  return `${API_BASE}/uploads/tour-packages/${encodeURIComponent(cleanImage)}`;
+}
+
+// ========================================
+// PRICE FORMAT
+// ========================================
+
+function formatPrice(price: string | number) {
+  return new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
+    maximumFractionDigits: 0,
+  }).format(Number(price));
+}
+
+// ========================================
+// PACKAGE INCLUSIONS
+// ========================================
+
+function getInclusions(value: string | null) {
+  if (!value) return [];
+
+  return value
+    .split(/,|\n|;/)
+    .map((item) => item.trim())
+    .filter(Boolean)
+    .slice(0, 3);
+}
+
+// ========================================
+// WHATSAPP URL
+// ========================================
+
+function whatsappUrl(name: string, phone: string) {
+  const message = encodeURIComponent(
+    `Hello Varu Shreya, I am interested in ${name}. Please share the itinerary, availability and final price.`,
+  );
+
+  return phone ? `https://wa.me/${phone}?text=${message}` : "/contact";
+}
+
+// ========================================
+// PACKAGE IMAGE
+// ========================================
+
+function PackagePhoto({ image, name }: { image: string | null; name: string }) {
   const [broken, setBroken] = useState(false);
+
+  const src = getImageUrl(image);
+
+  if (!src || broken) {
+    return (
+      <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-[#edf2f6] text-[#91a2b1]">
+        <ImageIcon size={38} strokeWidth={1.2} />
+
+        <span className="text-xs">Image unavailable</span>
+      </div>
+    );
+  }
+
   return (
     // eslint-disable-next-line @next/next/no-img-element
     <img
-      src={broken ? fallbackImage : (images[slug] ?? fallbackImage)}
-      alt={`${name} destination`}
+      src={src}
+      alt={name}
       loading="lazy"
       onError={() => setBroken(true)}
-      className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.025]"
+      className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
     />
   );
 }
 
-function whatsappUrl(name: string) {
-  const number = (process.env.NEXT_PUBLIC_WHATSAPP_NUMBER ?? "").replace(/\D/g, "");
-  const text = encodeURIComponent(
-    `Hello Varu Shreya, I am interested in ${name}. Please share the itinerary, departure dates, availability and final price.`
+// ========================================
+// LOADING SKELETON
+// ========================================
+
+function PackageSkeleton() {
+  return (
+    <div className="animate-pulse overflow-hidden rounded-xl border border-slate-200 bg-white">
+      <div className="h-[220px] bg-slate-200" />
+
+      <div className="space-y-4 p-5">
+        <div className="h-5 w-3/4 rounded bg-slate-200" />
+
+        <div className="h-3 w-full rounded bg-slate-100" />
+
+        <div className="h-3 w-2/3 rounded bg-slate-100" />
+
+        <div className="h-12 rounded-lg bg-slate-100" />
+
+        <div className="h-6 w-1/3 rounded bg-slate-200" />
+
+        <div className="grid grid-cols-2 gap-3">
+          <div className="h-10 rounded-lg bg-slate-200" />
+
+          <div className="h-10 rounded-lg bg-slate-200" />
+        </div>
+      </div>
+    </div>
   );
-  return number ? `https://wa.me/${number}?text=${text}` : `https://api.whatsapp.com/send?text=${text}`;
 }
 
+// ========================================
+// MAIN COMPONENT
+// ========================================
+
 export default function PopularPackages() {
+  const [packages, setPackages] = useState<Package[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const { details } = useWebsiteDetails();
+
+  const phone = (details?.phone1 || "").replace(/\D/g, "");
+
+  const normalizedPhone = phone.length === 10 ? `91${phone}` : phone;
+
+  const WHATSAPP_NUMBER = /^[1-9]\d{7,14}$/.test(normalizedPhone)
+    ? normalizedPhone
+    : "";
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    async function fetchPackages() {
+      try {
+        setLoading(true);
+        setError("");
+
+        const response = await fetch(
+          `${API_BASE}/api/public/tour-packages/popular`,
+          {
+            method: "GET",
+            cache: "no-store",
+            signal: controller.signal,
+          },
+        );
+
+        if (!response.ok) {
+          throw new Error(`Unable to fetch packages (${response.status})`);
+        }
+
+        const data = await response.json();
+
+        if (!data.success || !Array.isArray(data.packages)) {
+          throw new Error("Invalid package response");
+        }
+
+        if (!controller.signal.aborted) {
+          setPackages(data.packages);
+        }
+      } catch (err) {
+        if (controller.signal.aborted) return;
+
+        setError(
+          err instanceof Error ? err.message : "Unable to load packages",
+        );
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      }
+    }
+
+    fetchPackages();
+
+    return () => controller.abort();
+  }, []);
+
   return (
-    <section id="packages" aria-labelledby="popular-packages-heading" className="bg-[#f7f9fb] py-12 md:py-[60px]">
+    <section
+      id="packages"
+      aria-labelledby="popular-packages-heading"
+      className="bg-white py-4 md:py-4"
+    >
       <div className="container-xl">
-        <div className="relative mb-7 flex flex-col items-center text-center">
-          <span className="mb-2 text-[10px] font-bold uppercase tracking-[.2em] text-[#b67c29]">Explore spiritual India</span>
-          <h2 id="popular-packages-heading" className="text-[24px] font-bold leading-tight tracking-tight text-[#102941] md:text-[29px]">Popular Yatra Packages</h2>
-          <p className="mt-2 max-w-lg text-[13px] leading-6 text-slate-500">Meaningful journeys, thoughtfully planned for every traveller.</p>
-          <Link href="/tirth-yatra/search" className="mt-3 inline-flex items-center gap-1 text-[12px] font-semibold text-[#a7732d] hover:underline md:absolute md:bottom-1 md:right-0 md:mt-0">
-            View all packages <ChevronRight size={15} />
-          </Link>
+        <div className="relative mb-8 flex flex-col items-center text-center">
+          <h2
+            id="popular-packages-heading"
+            className="mt-2 text-[23px] font-bold leading-tight tracking-tight text-[#103c32] sm:text-[28px] lg:text-[30px]"
+          >
+            Popular Tour Packages
+          </h2>
+          <p className="mt-1 text-[13px] leading-5 text-slate-500 sm:text-[14px]">
+            Discover beautiful destinations and thoughtfully planned journeys
+            with Varu Shreya.
+          </p>
         </div>
 
-        <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-          {packages.slice(0, 3).map((pkg) => (
-            <article key={pkg.slug} className="group flex h-full min-w-0 flex-col overflow-hidden rounded-[15px] border border-[#dde5ec] bg-white transition-colors hover:border-[#c5a573]">
-              <Link href={`/tirth-yatra/${pkg.slug}`} className="relative block h-[205px] overflow-hidden bg-[#eef2f5] sm:h-[220px]">
-                <PackagePhoto slug={pkg.slug} name={pkg.name} />
-                <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-[#061a2d]/65 to-transparent" />
-                <span className="absolute left-3 top-3 rounded-md bg-white/95 px-2.5 py-1.5 text-[10px] font-bold text-[#19344e]">TIRTH YATRA</span>
-                <span className="absolute bottom-3 left-3 inline-flex items-center gap-1.5 text-[12px] font-semibold text-white">
-                  <Clock3 size={14} /> {pkg.days} Days · {pkg.nights} Nights
-                </span>
-              </Link>
+        {/* LOADING STATE */}
 
-              <div className="flex flex-1 flex-col p-[18px]">
-                <Link href={`/tirth-yatra/${pkg.slug}`} className="w-fit text-[17px] font-bold leading-6 text-[#102941] hover:text-[#ad7b31]">{pkg.name}</Link>
-                <p className="mt-1.5 line-clamp-2 min-h-10 text-[12px] leading-5 text-[#66778a]">{pkg.description}</p>
+        {loading && (
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {Array.from({ length: 3 }).map((_, index) => (
+              <PackageSkeleton key={index} />
+            ))}
+          </div>
+        )}
 
-                <div className="mt-4 grid grid-cols-2 gap-3 border-y border-[#edf0f3] py-3.5">
-                  <div className="min-w-0">
-                    <span className="flex items-center gap-1.5 text-[10px] font-medium text-slate-500"><MapPin size={13} className="text-[#b3813e]" /> Boarding</span>
-                    <p className="mt-1 truncate text-[12px] font-semibold text-[#19344e]">{pkg.boarding}</p>
-                  </div>
-                  <div className="min-w-0">
-                    <span className="flex items-center gap-1.5 text-[10px] font-medium text-slate-500"><CalendarDays size={13} className="text-[#b3813e]" /> Next departure</span>
-                    <p className="mt-1 truncate text-[12px] font-semibold text-[#19344e]">{departures[pkg.slug] ?? "On request"}</p>
-                  </div>
-                </div>
+        {/* ERROR STATE */}
 
-                <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1.5">
-                  {(highlights[pkg.slug] ?? ["Custom planning"]).map((item) => (
-                    <span key={item} className="inline-flex items-center gap-1 text-[10px] text-[#627487]"><Check size={12} className="text-[#2b8a67]" />{item}</span>
-                  ))}
-                </div>
+        {!loading && error && (
+          <div className="rounded-xl border border-slate-200 bg-white px-5 py-12 text-center">
+            <Compass size={35} className="mx-auto mb-3 text-[#b98534]" />
 
-                <div className="mt-auto pt-4">
-                  <div className="flex items-baseline justify-between gap-3">
-                    <div>
-                      <span className="block text-[10px] text-slate-500">Starting from / person</span>
-                      <span className="mt-0.5 block text-[22px] font-bold tracking-tight text-[#102941]">{pkg.price}</span>
+            <p className="font-semibold text-[#102941]">
+              Unable to load packages
+            </p>
+
+            <p className="mt-2 text-sm text-slate-500">
+              Please try again later.
+            </p>
+          </div>
+        )}
+
+        {/* EMPTY STATE */}
+
+        {!loading && !error && packages.length === 0 && (
+          <div className="rounded-xl border border-slate-200 bg-white py-12 text-center">
+            <Compass size={36} className="mx-auto mb-3 text-[#b98534]" />
+
+            <h3 className="font-semibold text-[#102941]">
+              New journeys coming soon
+            </h3>
+
+            <p className="mt-2 text-sm text-slate-500">
+              Explore our other travel services.
+            </p>
+          </div>
+        )}
+
+        {/* PACKAGE LIST */}
+
+        {!loading && !error && packages.length > 0 && (
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {packages.slice(0, 6).map((pkg) => {
+              const regularPrice = Number(pkg.regular_price);
+
+              const effectivePrice = Number(pkg.effective_price);
+
+              const hasDiscount =
+                regularPrice > 0 &&
+                effectivePrice >= 0 &&
+                effectivePrice < regularPrice;
+
+              const discount = hasDiscount
+                ? Math.round(
+                    ((regularPrice - effectivePrice) / regularPrice) * 100,
+                  )
+                : 0;
+
+              const inclusions = getInclusions(pkg.inclusions);
+
+              const location = [pkg.city_name, pkg.state_name]
+                .filter(Boolean)
+                .join(", ");
+
+              const detailsUrl = `/packages/${pkg.slug}`;
+
+              return (
+                <article
+                  key={pkg.id}
+                  className="group flex h-full min-w-0 flex-col overflow-hidden rounded-[14px] border border-[#dce4eb] bg-white transition-colors duration-300 hover:border-[#c5a573]"
+                >
+                  {/* PACKAGE IMAGE */}
+
+                  <Link
+                    href={detailsUrl}
+                    className="relative block h-[215px] overflow-hidden bg-[#edf2f6] sm:h-[230px]"
+                  >
+                    <PackagePhoto
+                      key={pkg.cover_image || "no-image"}
+                      image={pkg.cover_image}
+                      name={pkg.title}
+                    />
+
+                    <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#071b2c]/80 via-transparent to-transparent" />
+
+                    {/* CATEGORY */}
+
+                    <span className="absolute left-3 top-3 rounded-md bg-white/95 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wide text-[#102941]">
+                      {pkg.category_name || "Tour Package"}
+                    </span>
+
+                    {/* DISCOUNT */}
+
+                    {discount > 0 && (
+                      <span className="absolute right-3 top-3 rounded-md bg-[#eec46c] px-2.5 py-1.5 text-[12px] font-bold text-[#102941]">
+                        {discount}% OFF
+                      </span>
+                    )}
+
+                    {/* DURATION */}
+
+                    <div className="absolute inset-x-0 bottom-0 flex items-center justify-between px-4 pb-4">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-white">
+                        <Clock3 size={15} />
+                        {pkg.duration_days} Days · {pkg.duration_nights} Nights
+                      </span>
                     </div>
-                    <span className="text-[10px] text-slate-400">*Final fare on enquiry</span>
-                  </div>
-                  <div className="mt-3 grid grid-cols-2 gap-2.5">
+                  </Link>
+
+                  {/* PACKAGE CONTENT */}
+
+                  <div className="flex flex-1 flex-col p-4">
                     <Link
-                      href={`/tirth-yatra/${pkg.slug}`}
-                      className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border border-[#cbd7e2] bg-white px-2 text-[12px] font-semibold text-[#16334c] transition-colors hover:border-[#173b59] hover:bg-[#f5f8fa]"
+                      href={detailsUrl}
+                      className="line-clamp-2 text-[17px] font-bold leading-6 text-[#102941] transition-colors hover:text-[#ad7b31]"
                     >
-                      View Details <ArrowUpRight size={14} />
+                      {pkg.title}
                     </Link>
-                    <a
-                      href={whatsappUrl(pkg.name)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      aria-label={`Enquire about ${pkg.name} on WhatsApp`}
-                      className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-[#12334f] px-2 text-[12px] font-semibold text-white transition-colors hover:bg-[#1e506d]"
-                    >
-                      <MessageCircle size={14} /> Enquire Now
-                    </a>
+
+                    <p className="mt-2 line-clamp-2 min-h-10 text-[13px] leading-5 text-slate-500">
+                      {pkg.short_description ||
+                        "Discover a memorable journey with Varu Shreya."}
+                    </p>
+
+                    {/* LOCATION */}
+
+                    {location && (
+                      <div className="mt-4 flex items-center gap-2 rounded-lg border border-[#eee9df] bg-[#faf8f3] px-3 py-2.5">
+                        <MapPin size={15} className="shrink-0 text-[#b3813e]" />
+
+                        <span className="truncate text-[12px] font-medium text-[#19344e]">
+                          {location}
+                        </span>
+                      </div>
+                    )}
+
+                    {/* INCLUSIONS */}
+
+                    {inclusions.length > 0 && (
+                      <div className="mt-2 flex flex-wrap gap-x-3 gap-y-2 border-t border-slate-100 pt-3">
+                        {inclusions.map((item, index) => (
+                          <span
+                            key={`${item}-${index}`}
+                            className="inline-flex items-start gap-1 text-[12px] leading-4 text-slate-600"
+                          >
+                            <Check
+                              size={13}
+                              className="mt-0.5 shrink-0 text-[#2b8a67]"
+                            />
+
+                            {item}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+
+                    {/* PRICE AND ACTIONS */}
+
+                    <div className="mt-auto pt-2">
+                      <div className="flex items-end justify-between gap-3 border-t border-slate-100 pt-2">
+                        <div>
+                          <span className="block text-[12px] text-slate-500">
+                            Starting from
+                          </span>
+
+                          <div className="mt-1 flex flex-wrap items-baseline gap-2">
+                            <span className="text-[25px] font-bold leading-none tracking-tight text-[#102941]">
+                              {formatPrice(effectivePrice)}
+                            </span>
+
+                            {hasDiscount && (
+                              <span className="text-[12px] text-slate-400 line-through">
+                                {formatPrice(regularPrice)}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* BUTTONS */}
+
+                      <div className="mt-4 grid grid-cols-2 gap-2.5">
+                        <Link
+                          href={detailsUrl}
+                          className="inline-flex h-11 items-center justify-center gap-1.5 rounded-lg border border-[#ccd7e1] bg-white px-2 text-[12px] font-semibold text-[#102941] transition-colors hover:border-[#b98534] hover:bg-[#faf8f3]"
+                        >
+                          View Details
+                          <ArrowUpRight size={14} />
+                        </Link>
+
+                        <a
+                          href={whatsappUrl(pkg.title, WHATSAPP_NUMBER)}
+                          target={WHATSAPP_NUMBER ? "_blank" : undefined}
+                          rel="noopener noreferrer"
+                          aria-label={`Enquire about ${pkg.title}`}
+                          className="inline-flex h-11 items-center justify-center gap-1.5 rounded-lg bg-[#102941] px-2 text-[12px] font-semibold text-white transition-colors hover:bg-[#b98534]"
+                        >
+                          <MessageCircle size={15} />
+                          Enquire Now
+                        </a>
+                      </div>
+                    </div>
                   </div>
-                </div>
-              </div>
-            </article>
-          ))}
-        </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
       </div>
     </section>
   );

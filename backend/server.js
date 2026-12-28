@@ -51,6 +51,18 @@ const bannerRoutes = require("./routes/bannerRoutes");
 
 const testimonialRoutes = require("./routes/testimonialRoutes");
 const amenityRoutes = require("./routes/amenityRoutes");
+const packageEnquiryAdminRoutes = require("./routes/packageEnquiryAdminRoutes");
+const bannerPublicRoutes = require("./routes/public/bannerPublicRoutes");
+const taxiRoutePublicRoutes = require("./routes/public/taxiRoutePublicRoutes");
+const taxiListingPublicRoutes = require("./routes/public/taxiListingPublicRoutes");
+const publicTourPackageRoute = require("./routes/public/publicTourPackageRoute");
+const publicBlogRoute = require("./routes/public/publicBlogRoute");
+const publicTestimonialRoute = require("./routes/public/publicTestimonialRoute");
+const websiteDetailsRoutes = require("./routes/websiteDetailsRoutes");
+const publicTaxiFleetRoute = require("./routes/public/publicTaxiFleetRoute");
+const publicHotelRoute = require("./routes/public/publicHotelRoute");
+const publicWebsiteDetailsRoute = require("./routes/public/publicWebsiteDetailsRoute");
+const publicContactEnquiryRoute = require("./routes/public/publicContactEnquiryRoute");
 // Other CRM routes will be added later.
 
 // ====================================
@@ -167,7 +179,16 @@ app.get("/api/health", async (req, res) => {
     });
   }
 });
-
+app.use("/api/public/banners", bannerPublicRoutes);
+app.use("/api/public/taxi-routes", taxiRoutePublicRoutes);
+app.use("/api/public/taxi-listings", taxiListingPublicRoutes);
+app.use("/api/public/tour-packages", publicTourPackageRoute);
+app.use("/api/public/blogs", publicBlogRoute);
+app.use("/api/public/testimonials", publicTestimonialRoute);
+app.use("/api/public/taxi-fleet", publicTaxiFleetRoute);
+app.use("/api/public/hotels", publicHotelRoute);
+app.use("/api/public/website-details", publicWebsiteDetailsRoute);
+app.use("/api/public/contact-enquiries", publicContactEnquiryRoute);
 // ====================================
 // ADMIN AUTH ROUTES
 // ====================================
@@ -199,6 +220,8 @@ app.use("/api/faqs", faqRoutes);
 app.use("/api/banners", bannerRoutes);
 app.use("/api/testimonials", testimonialRoutes);
 app.use("/api/amenities", amenityRoutes);
+app.use("/api/website-details", websiteDetailsRoutes);
+app.use("/api/package-enquiries", packageEnquiryAdminRoutes);
 // ====================================
 // FUTURE PUBLIC WEBSITE ROUTES
 // ====================================

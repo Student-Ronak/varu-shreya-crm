@@ -1,22 +1,41 @@
+"use client";
+
 import Link from "next/link";
-import { ArrowUpRight, ChevronRight, Mail, MapPin, Phone } from "lucide-react";
+import Image from "next/image";
+import { useEffect, useState } from "react";
+import { Mail, Phone, Clock3, MapPin } from "lucide-react";
+import { useWebsiteDetails } from "@/context/WebsiteDetailsContext";
 import type { ReactNode } from "react";
+
+const API_BASE = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000")
+  .replace(/\/+$/, "")
+  .replace(/\/api$/, "");
 
 const quickLinks = [
   { label: "Home", href: "/" },
   { label: "About Us", href: "/about" },
-  { label: "All Packages", href: "/packages" },
+  { label: "All Tour Packages", href: "/packages" },
+  { label: "Taxi Booking", href: "/cabs" },
+  { label: "Hotels", href: "/hotels" },
+  { label: "Travel Blogs", href: "/blogs" },
   { label: "Contact Us", href: "/contact" },
-  { label: "My Trips", href: "/my-trips" },
 ];
 
-const serviceLinks = [
-  { label: "Cabs & Transfers", href: "/#search" },
-  { label: "Hotels & Stays", href: "/#hotels" },
-  { label: "Tirth Yatra", href: "/#yatras" },
-  { label: "Holiday Packages", href: "/#holidays" },
-  { label: "Flights & More", href: "/#search" },
+const businessHours = "10:00 AM – 6:00 PM";
+
+const policies = [
+  { label: "/", href: "/privacy-policy" },
+  { label: "/", href: "/terms-and-conditions" },
+  { label: "/", href: "/cancellation-policy" },
 ];
+
+type FooterLink = { label: string; href: string };
+type TourPackage = {
+  id: number;
+  title: string;
+  slug: string;
+  is_featured: number | string;
+};
 
 function SocialIcon({ type }: { type: "facebook" | "instagram" | "youtube" }) {
   if (type === "facebook") {
@@ -59,58 +78,11 @@ function SocialIcon({ type }: { type: "facebook" | "instagram" | "youtube" }) {
   );
 }
 
-function Skyline() {
-  // Original lightweight vector illustration: decorative, not a photograph.
+function FooterHeading({ children }: { children: ReactNode }) {
   return (
-    <svg
-      viewBox="0 0 1440 185"
-      preserveAspectRatio="xMidYMax slice"
-      className="h-full w-full"
-      fill="none"
-      aria-hidden="true"
-    >
-      <defs>
-        <linearGradient id="skylineShade" x1="0" x2="0" y1="0" y2="1">
-          <stop stopColor="#072842" />
-          <stop offset="1" stopColor="#062138" />
-        </linearGradient>
-      </defs>
-      <path
-        d="M0 142q110-47 213-24t194 14q95-47 204-11t191 6q127-39 243 6t198-8q91-17 197-5v65H0Z"
-        fill="#133D59"
-        opacity=".78"
-      />
-      <path
-        d="M0 153q135-26 267-13t228-5q90-23 184 3t167-1q114-29 230 11t164-3q86-10 200 7v33H0Z"
-        fill="#0B314D"
-      />
-      <g fill="url(#skylineShade)" opacity=".94">
-        {/* left low buildings and shrines */}
-        <path d="M55 157v-31l8-10 8 10v31h-16Zm43 0v-44h8v-12l7-8 7 8v12h8v44H98Zm54 0v-34l14-14 14 14v34h-28Zm61 0v-38h11v-10h9v10h13v38h-33Z" />
-        {/* large left minaret and center Taj-inspired monument */}
-        <path d="M285 158V84h7V70h7v14h6v74h-20Zm-7-73h35l-17-16-18 16Z" />
-        <path d="M330 158v-46q0-17 17-24 9-27 36-31 26 4 35 31 17 7 17 24v46H330Z" />
-        <path d="M358 158v-34a25 25 0 0 1 50 0v34h-50Z" fill="#103C58" />
-        <path d="M382 58V42m-6 7h12" stroke="#072842" strokeWidth="4" />
-        <path d="M453 158V84h7V70h7v14h6v74h-20Zm-7-73h35l-17-16-18 16Z" />
-        <path d="M315 158v-24h17v24h-17Zm120 0v-24h18v24h-18Z" />
-        {/* middle distant palace skyline */}
-        <path d="M665 158v-24h16v-21h11v21h17v24h-44Zm71 0v-37h17v-20h13v20h17v37h-47Zm97 0v-33h22v-16h14v16h22v33h-58Z" />
-        <path d="M940 158v-44h11v-15h13v15h12v44h-36Zm66 0v-28h18v-18h15v18h21v28h-54Zm86 0v-44h19v-12h15v12h19v44h-53Z" />
-        <path d="M1210 158v-35h20v-15h16v15h23v35h-59Zm102 0v-45h17V96h13v17h18v45h-48Z" />
-      </g>
-      <path
-        d="M0 168c170-35 277-22 408-6 151 21 272 27 428-2 172-31 329-49 604-38"
-        stroke="#E7AC32"
-        strokeWidth="2.4"
-      />
-      <path
-        d="M0 177c179-21 294-13 435-1 154 13 287 7 419-15 202-35 366-37 586-26"
-        stroke="#B67C27"
-        strokeOpacity=".6"
-        strokeWidth="1"
-      />
-    </svg>
+    <h3 className="mb-5 border-l-[3px] border-[#e7b854] pl-3 text-[16px] font-semibold leading-5 text-white">
+      {children}
+    </h3>
   );
 }
 
@@ -119,31 +91,102 @@ function FooterColumn({
   items,
 }: {
   title: string;
-  items: { label: string; href: string }[];
+  items: FooterLink[];
 }) {
   return (
-    <div>
-      <h3 className="font-display text-[18px] font-semibold text-white sm:text-[19px]">
-        {title}
-      </h3>
-      <div className="mt-2.5 h-[2px] w-9 rounded-full bg-[#E9AE35]" />
-      <ul className="mt-5 space-y-3">
+    <div className="min-w-0">
+      <FooterHeading>{title}</FooterHeading>
+      <ul className="space-y-3">
         {items.map((item) => (
-          <li key={item.label}>
+          <li key={item.href}>
             <Link
               href={item.href}
-              className="group inline-flex items-center gap-2 text-[12px] text-[#DBE7F1] transition hover:text-[#F4C46A]"
+              className="group flex items-start gap-2.5 text-[13px] leading-5 text-slate-300 transition-colors hover:text-[#f0c66b]"
             >
-              <ChevronRight
-                size={13}
-                className="text-[#F2B841] transition group-hover:translate-x-0.5"
+              <span
+                aria-hidden="true"
+                className="mt-2 h-1 w-1 shrink-0 rounded-full bg-[#788795] group-hover:bg-[#e4b75a]"
               />
-              {item.label}
+              <span className="min-w-0 break-words">{item.label}</span>
             </Link>
           </li>
         ))}
       </ul>
     </div>
+  );
+}
+
+function PopularPackageLinks() {
+  const [items, setItems] = useState<FooterLink[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    async function load() {
+      try {
+        const response = await fetch(`${API_BASE}/api/public/tour-packages`, {
+          cache: "no-store",
+          signal: controller.signal,
+        });
+        if (!response.ok) throw new Error("Unable to fetch packages");
+        const data = await response.json();
+        if (!data.success || !Array.isArray(data.packages))
+          throw new Error("Invalid package response");
+        const packages = (data.packages as TourPackage[]).filter(
+          (pkg) =>
+            typeof pkg.title === "string" &&
+            pkg.title.trim() &&
+            typeof pkg.slug === "string" &&
+            pkg.slug.trim(),
+        );
+        const seen = new Set<string>();
+        const links = packages
+          .sort(
+            (a, b) =>
+              Number(Number(b.is_featured) === 1) -
+              Number(Number(a.is_featured) === 1),
+          )
+          .filter((pkg) => {
+            if (seen.has(pkg.slug)) return false;
+            seen.add(pkg.slug);
+            return true;
+          })
+          .slice(0, 5)
+          .map((pkg) => ({
+            label: pkg.title,
+            href: `/packages/${encodeURIComponent(pkg.slug)}`,
+          }));
+        if (!controller.signal.aborted) setItems(links);
+      } catch {
+        if (!controller.signal.aborted) setItems([]);
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
+      }
+    }
+    void load();
+    return () => controller.abort();
+  }, []);
+
+  if (loading) {
+    return (
+      <div>
+        <FooterHeading>Popular Packages</FooterHeading>
+        <p role="status" className="text-[12px] text-slate-300">
+          Loading packages…
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <FooterColumn
+      title="Popular Packages"
+      items={
+        items.length
+          ? items
+          : [{ label: "Explore all packages", href: "/packages" }]
+      }
+    />
   );
 }
 
@@ -156,172 +199,239 @@ function ContactLine({
   children: ReactNode;
   href?: string;
 }) {
-  const contents = (
-    <span className="flex items-start gap-2.5 text-[12px] leading-6 text-[#DCE8F3]">
-      {" "}
-      <span className="mt-[4px] shrink-0 text-[#F0B841]">{icon}</span>
+  const content = (
+    <>
+      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-[#e8b756]/10 text-[#e1b85e]">
+        {icon}
+      </span>
       <span className="min-w-0 break-words">{children}</span>
-    </span>
+    </>
   );
+  const classes =
+    "flex items-center gap-3 text-[13px] leading-5 text-slate-300";
   return href ? (
-    <a className="hover:text-white" href={href}>
-      {contents}
+    <a
+      href={href}
+      className={classes + " transition-colors hover:text-[#f0c66b]"}
+    >
+      {content}
     </a>
   ) : (
-    <div>{contents}</div>
+    <div className={classes}>{content}</div>
   );
 }
 
 export default function Footer() {
-  const phone = process.env.NEXT_PUBLIC_CONTACT_PHONE?.trim() ?? "";
-  const email = process.env.NEXT_PUBLIC_CONTACT_EMAIL?.trim() ?? "";
-  const address = process.env.NEXT_PUBLIC_CONTACT_ADDRESS?.trim() ?? "";
+  const { details } = useWebsiteDetails();
+
+  const businessContacts = [
+    { label: "Cab booking", phone: details?.phone1 },
+    {
+      label: "Group and corporate travel, tie-ups, finance and insurance",
+      phone: details?.phone2,
+    },
+    {
+      label: "Customised and retail tour packages",
+      phone: details?.phone3,
+    },
+    { label: "Complaints", phone: details?.phone4 },
+  ]
+    .map((item) => {
+      const phone = item.phone?.trim() || "";
+      const digits = phone.replace(/\D/g, "");
+      const normalized =
+        digits.length === 10 && !phone.startsWith("+") ? `91${digits}` : digits;
+      return {
+        label: item.label,
+        phone,
+        href: /^[1-9]\d{7,14}$/.test(normalized) ? `tel:+${normalized}` : "",
+      };
+    })
+    .filter((item) => item.phone && item.href);
+
+  const businessEmail = details?.email?.trim() || "";
+  const addressLines = Array.from(
+    new Set(
+      [details?.address, details?.address1, details?.address2]
+        .map((value) => value?.trim() || "")
+        .filter(Boolean),
+    ),
+  );
+
   const socials = [
     {
       type: "facebook" as const,
       label: "Facebook",
-      href: process.env.NEXT_PUBLIC_FACEBOOK_URL?.trim(),
+      href:
+        details?.facebook_url?.trim() ||
+        process.env.NEXT_PUBLIC_FACEBOOK_URL?.trim() ||
+        "",
     },
     {
       type: "instagram" as const,
       label: "Instagram",
-      href: process.env.NEXT_PUBLIC_INSTAGRAM_URL?.trim(),
+      href:
+        details?.instagram_url?.trim() ||
+        process.env.NEXT_PUBLIC_INSTAGRAM_URL?.trim() ||
+        "",
     },
     {
       type: "youtube" as const,
       label: "YouTube",
-      href: process.env.NEXT_PUBLIC_YOUTUBE_URL?.trim(),
+      href:
+        details?.youtube_url?.trim() ||
+        process.env.NEXT_PUBLIC_YOUTUBE_URL?.trim() ||
+        "",
     },
-  ];
+  ]
+    .map((item) => ({
+      ...item,
+      href: /^https?:\/\//i.test(item.href) ? item.href : "",
+    }))
+    .filter((item) => item.type !== "youtube" || item.href);
 
   return (
-    <footer className="relative isolate overflow-hidden bg-[#072B47] text-white">
-      <div className="pointer-events-none absolute inset-0 -z-20 bg-[radial-gradient(ellipse_at_22%_100%,#195373_0%,transparent_53%),linear-gradient(105deg,#05253f_0%,#092e4c_55%,#04213a_100%)]" />
-      <div className="pointer-events-none absolute inset-x-0 bottom-[55px] -z-10 h-[155px] opacity-[.96] sm:h-[185px]">
-        <Skyline />
-      </div>
+    <footer className="relative isolate overflow-hidden bg-[#0b263b] text-white">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_0%_0%,#18415a_0%,transparent_58%),linear-gradient(115deg,#102e45_0%,#081d30_100%)]"
+      />
+      <div
+        aria-hidden="true"
+        className="h-[2px] bg-gradient-to-r from-[#af8031] via-[#f0cf83] to-[#af8031]"
+      />
 
-      <div className="mx-auto grid w-full max-w-[1320px] gap-x-10 gap-y-9 px-5 pb-[145px] pt-11 sm:grid-cols-2 sm:px-8 sm:pb-[155px] lg:grid-cols-[1.6fr_.85fr_.98fr_1.1fr] lg:gap-x-12 lg:pb-[166px] lg:pt-12">
-        <div>
-          <Link href="/" className="inline-block" aria-label="Varu Shreya home">
-            <div className="flex items-end gap-1.5 text-[#F2B942]">
-              <span className="h-px w-8 bg-[#F2B942]" />
-              <svg
-                viewBox="0 0 32 30"
-                fill="none"
-                className="h-[26px] w-[30px]"
-                aria-hidden="true"
-              >
-                <path
-                  d="m3 22 11-4 10-13 3 2-7 15-5 2-5-3-7 1Z"
-                  stroke="currentColor"
-                  strokeWidth="1.6"
-                  strokeLinejoin="round"
-                />
-                <path
-                  d="m19 13-8-7m8 7 9 3"
-                  stroke="currentColor"
-                  strokeWidth="1.6"
-                  strokeLinecap="round"
-                />
-              </svg>
-            </div>
-            <div className="mt-1 text-[27px] font-black leading-none tracking-[-.035em] sm:text-[29px]">
-              VARU <span className="text-[#F2B942]">SHREYA</span>
-            </div>
-            <p className="mt-2 text-[9px] font-semibold uppercase tracking-[.31em] text-[#D5E3EF]">
-              Tour & Travels
-            </p>
-          </Link>
-          <p className="mt-5 max-w-[315px] text-[12px] leading-[1.85] text-[#D6E3EE]">
-            Discover beautiful destinations, thoughtfully planned holiday
-            packages, spiritual journeys and convenient travel services across
-            India.
-          </p>
-          <div
-            className="mt-5 flex items-center gap-2.5"
-            aria-label="Social media"
+      <div className="container-xl grid gap-x-8 gap-y-9 py-9 sm:grid-cols-2 lg:grid-cols-[1.1fr_.8fr_1.12fr_1.35fr] lg:gap-x-9 lg:py-11">
+        {/* BRAND AND BUSINESS DETAILS */}
+        <div className="min-w-0">
+          <Link
+            href="/"
+            aria-label="Varu Shreya home"
+            className="inline-flex rounded-lg border border-[#e6d6b7] bg-[#fffdf8] px-4 py-2"
           >
-            {socials.map((social) =>
-              social.href ? (
-                <a
-                  key={social.type}
-                  href={social.href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={social.label}
-                  className="flex h-[35px] w-[35px] items-center justify-center rounded-[9px] border border-[#DEA934] text-[#F2BA49] transition hover:bg-[#EAB643] hover:text-[#092D49]"
-                >
-                  <SocialIcon type={social.type} />
-                </a>
-              ) : (
-                <span
-                  key={social.type}
-                  role="img"
-                  aria-label={`${social.label} icon (link not configured)`}
-                  className="flex h-[35px] w-[35px] items-center justify-center rounded-[9px] border border-[#DEA934]/70 text-[#F2BA49]/90"
-                >
-                  <SocialIcon type={social.type} />
+            <Image
+              src="/images/varu-shreya-logo.webp"
+              alt="Varu Shreya Tours & Travels"
+              width={142}
+              height={88}
+              className="h-[74px] w-auto max-w-[142px] object-contain"
+            />
+          </Link>
+          <div className="mt-5 space-y-3">
+            {addressLines.length > 0 && (
+              <ContactLine icon={<MapPin size={15} />}>
+                <span className="mt-0.5 block whitespace-pre-line font-medium leading-5 text-white">
+                  {addressLines.join("\n")}
                 </span>
-              ),
+              </ContactLine>
             )}
+            {businessEmail && (
+              <ContactLine
+                icon={<Mail size={15} />}
+                href={`mailto:${businessEmail}`}
+              >
+                <span className="block text-[11px] leading-4 text-slate-400">
+                  Email Us
+                </span>
+                <span className="mt-0.5 block font-medium text-white">
+                  {businessEmail}
+                </span>
+              </ContactLine>
+            )}
+            <ContactLine icon={<Clock3 size={15} />}>
+              <span className="block text-[11px] leading-4 text-slate-400">
+                Business Hours
+              </span>
+              <span className="mt-0.5 block font-medium text-white">
+                {businessHours}
+              </span>
+            </ContactLine>
           </div>
+
+          {socials.length > 0 && (
+            <div
+              aria-label="Social media"
+              className="mt-5 flex flex-wrap gap-2"
+            >
+              {socials.map((social) =>
+                social.href ? (
+                  <a
+                    key={social.type}
+                    href={social.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={social.label}
+                    title={social.label}
+                    className="flex h-9 w-9 items-center justify-center rounded-md border border-white/20 bg-white/[0.035] text-slate-200 transition-colors hover:border-[#d5a74a] hover:text-[#e9ba5d]"
+                  >
+                    <SocialIcon type={social.type} />
+                  </a>
+                ) : (
+                  <span
+                    key={social.type}
+                    aria-label={`${social.label} link not configured`}
+                    title={`${social.label} link not configured`}
+                    className="flex h-9 w-9 items-center justify-center rounded-md border border-white/10 bg-white/[0.035] text-slate-400 opacity-70"
+                  >
+                    <SocialIcon type={social.type} />
+                  </span>
+                ),
+              )}
+            </div>
+          )}
         </div>
 
         <FooterColumn title="Quick Links" items={quickLinks} />
-        <FooterColumn title="Our Services" items={serviceLinks} />
+        <PopularPackageLinks />
 
-        <div>
-          <h3 className="font-display text-[18px] font-semibold text-white sm:text-[19px]">
-            Get in Touch
-          </h3>
-          <div className="mt-2.5 h-[2px] w-9 rounded-full bg-[#E9AE35]" />
-          <div className="mt-5 space-y-3">
-            {phone && (
-              <ContactLine
-                icon={<Phone size={16} />}
-                href={`tel:${phone.replace(/[^\d+]/g, "")}`}
+        {/* DEPARTMENT-WISE CONTACT NUMBERS */}
+        <div className="min-w-0">
+          <FooterHeading>Contact & Booking</FooterHeading>
+          <div className="overflow-hidden rounded-xl border border-white/10 bg-white/[0.035] px-3.5">
+            {businessContacts.map((contact) => (
+              <a
+                key={contact.label}
+                href={contact.href}
+                className="group flex items-start gap-3 border-b border-white/10 py-3 last:border-b-0"
               >
-                {phone}
-              </ContactLine>
-            )}
-            {email && (
-              <ContactLine icon={<Mail size={16} />} href={`mailto:${email}`}>
-                {email}
-              </ContactLine>
-            )}
-            {address && (
-              <ContactLine icon={<MapPin size={16} />}>{address}</ContactLine>
-            )}
-            {!phone && !email && !address && (
-              <p className="max-w-[240px] text-[12px] leading-6 text-[#D9E5EF]">
-                For bookings and travel enquiries, our team is here to help.
-              </p>
-            )}
+                <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-[#e8b756]/10 text-[#f0c66b] transition-colors group-hover:bg-[#e8b756]/20">
+                  <Phone size={15} strokeWidth={1.8} />
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-[11px] leading-[17px] text-slate-300">
+                    {contact.label}
+                  </span>
+                  <span className="mt-0.5 block text-[14px] font-semibold leading-5 tracking-wide text-white transition-colors group-hover:text-[#f0c66b]">
+                    {contact.phone}
+                  </span>
+                </span>
+              </a>
+            ))}
           </div>
-          <Link
-            href="/contact"
-            className="mt-5 inline-flex h-[41px] items-center gap-2 rounded-[10px] border border-[#F0B83A] px-4 text-[12px] font-semibold text-[#F5C55B] transition hover:bg-[#F0B83A] hover:text-[#092B45]"
-          >
-            Send an Enquiry <ArrowUpRight size={15} />
-          </Link>
         </div>
       </div>
 
-      <div className="relative border-t border-[#D3A343]/60 bg-[#07253F]/80">
-        <div className="mx-auto flex max-w-[1320px] flex-col items-center justify-between gap-3 px-5 py-5 text-center sm:px-8 md:flex-row md:text-left">
-          <p className="text-[11px] text-[#D0DEE9]">
-            © 2026 Varu Shreya Tour & Travels. All rights reserved.
+      {/* POLICIES */}
+      <div className="border-t border-white/10 bg-[#061b2c]/60">
+        <div className="container-xl flex flex-col items-center justify-between gap-3 py-4 text-center md:flex-row md:text-left">
+          <p className="text-[11px] leading-5 text-slate-300">
+            {details?.copyright_text?.trim() ||
+              `© ${new Date().getFullYear()} Varu Shreya Tours & Travels. All rights reserved.`}
           </p>
-          <div className="flex items-center gap-4 text-[11px] text-[#D0DEE9]">
-            <Link href="/privacy-policy" className="hover:text-[#F6C869]">
-              Privacy Policy
-            </Link>
-            <span className="text-[#8DA6B9]">|</span>
-            <Link href="/terms-and-conditions" className="hover:text-[#F6C869]">
-              Terms & Conditions
-            </Link>
-          </div>
+          <nav
+            aria-label="Legal policies"
+            className="flex flex-wrap justify-center gap-x-5 gap-y-2 text-[11px] text-slate-300"
+          >
+            {policies.map((policy) => (
+              <Link
+                key={policy.href}
+                href={policy.href}
+                className="transition-colors hover:text-[#f0c66b]"
+              >
+                {policy.label}
+              </Link>
+            ))}
+          </nav>
         </div>
       </div>
     </footer>

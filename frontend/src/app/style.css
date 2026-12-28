@@ -1,0 +1,853 @@
+/* VARU SHREYA — shared website design system
+   Import once after globals.css in src/app/layout.tsx.
+   All reusable styles are opt-in; existing Tailwind utilities remain intact. */
+
+:root {
+  --vs-navy: #102941;
+  --vs-navy-light: #20435b;
+  --vs-gold: #b98534;
+  --vs-gold-light: #d2ad6b;
+  --vs-gold-soft: #f8f6f0;
+  --vs-text: #102941;
+  --vs-muted: #64748b;
+  --vs-white: #ffffff;
+  --vs-border: #e2e7eb;
+  --vs-radius: 16px;
+  --vs-control-radius: 8px;
+  --vs-container-width: 1400px;
+}
+
+.vs-section {
+  padding-block: 40px;
+  background: var(--vs-white);
+}
+
+.vs-container {
+  width: 100%;
+  max-width: var(--vs-container-width);
+  margin-inline: auto;
+  padding-inline: 16px;
+}
+
+.vs-heading {
+  font-size: 27px;
+  line-height: 1.2;
+  letter-spacing: -0.035em;
+  font-weight: 700;
+  color: var(--vs-text);
+}
+
+.vs-subtitle {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--vs-muted);
+}
+
+.vs-card {
+  background: var(--vs-white);
+  border: 1px solid var(--vs-border);
+  border-radius: var(--vs-radius);
+}
+
+.vs-btn-primary,
+.vs-btn-outline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 10px 16px;
+  border-radius: var(--vs-control-radius);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  border: 1px solid transparent;
+}
+
+.vs-btn-primary {
+  color: var(--vs-white);
+}
+
+.vs-btn-primary:hover {
+  background: var(--vs-navy-light);
+}
+
+.vs-btn-outline {
+  border-color: var(--vs-border);
+  color: var(--vs-navy);
+  background: var(--vs-white);
+}
+
+.vs-btn-outline:hover {
+  border-color: var(--vs-gold);
+}
+
+.vs-input {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border-radius: var(--vs-control-radius);
+  border: 1px solid var(--vs-border);
+  background: var(--vs-white);
+  color: var(--vs-text);
+  outline: none;
+}
+
+.vs-input:focus {
+  border-color: var(--vs-gold);
+  outline: 2px solid #f2e5c9;
+  outline-offset: 1px;
+}
+
+.vs-btn-primary:focus-visible,
+.vs-btn-outline:focus-visible,
+.vs-nav-button:focus-visible {
+  outline: 2px solid var(--vs-gold);
+  outline-offset: 3px;
+}
+
+.vs-btn-primary:disabled,
+.vs-btn-outline:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.vs-nav-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--vs-border);
+  border-radius: 50%;
+  background: var(--vs-white);
+  color: var(--vs-navy);
+}
+
+@media (min-width: 640px) {
+  .vs-container {
+    padding-inline: 24px;
+  }
+}
+@media (min-width: 768px) {
+  .vs-section {
+    padding-block: 56px;
+  }
+  .vs-heading {
+    font-size: 36px;
+  }
+  .vs-subtitle {
+    font-size: 14px;
+  }
+}
+@media (min-width: 1024px) {
+  .vs-container {
+    padding-inline: 32px;
+  }
+}
+
+/* Popular Routes — dedicated component styles */
+
+.popular-routes-section {
+  background:
+    radial-gradient(ellipse at 50% 15%, #faedda 0, transparent 62%),
+    linear-gradient(180deg, #fffdf9 0%, #f7f9fc 100%);
+}
+
+.vs-card,
+.popular-route-card {
+  border-color: var(--vs-border);
+  box-shadow: none;
+  transition:
+    transform 280ms ease,
+    box-shadow 280ms ease,
+    border-color 280ms ease;
+}
+.vs-card:focus-within,
+.popular-route-card:focus-within {
+  border-color: var(--vs-gold);
+  box-shadow: none;
+}
+.popular-route-photo {
+  border-bottom: 2px solid #d6af69;
+}
+.popular-route-img {
+  filter: saturate(1.1) contrast(1.03);
+  transition:
+    transform 500ms ease,
+    filter 500ms ease;
+}
+.popular-route-image-shade {
+  background: linear-gradient(
+    180deg,
+    rgba(9, 29, 46, 0.17),
+    transparent 37%,
+    transparent 66%,
+    rgba(9, 29, 46, 0.18)
+  );
+}
+.popular-route-placeholder {
+  background:
+    radial-gradient(
+      ellipse at 28% 14%,
+      rgba(222, 176, 91, 0.36),
+      transparent 65%
+    ),
+    linear-gradient(135deg, #56758a, #142e44 80%);
+}
+.popular-route-badge {
+  background: rgba(13, 36, 55, 0.88);
+  border: 1px solid rgba(255, 223, 163, 0.55);
+  box-shadow: none;
+  backdrop-filter: blur(8px);
+}
+.popular-route-body {
+  background: linear-gradient(180deg, #fff 0%, #fff 72%, #fcfbf7 100%);
+}
+.popular-route-metrics {
+  background: #f8f6f0;
+  border: 1px solid #eee8d9;
+}
+.popular-route-metric-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  color: #956921;
+  background: #f2e5c9;
+}
+.vs-btn-primary,
+.popular-route-cta {
+  background: linear-gradient(
+    110deg,
+    var(--vs-navy) 0%,
+    var(--vs-navy-light) 55%,
+    var(--vs-navy) 100%
+  );
+  box-shadow: none;
+  transition:
+    box-shadow 250ms ease,
+    background 250ms ease;
+}
+.popular-route-cta::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(
+    110deg,
+    transparent 20%,
+    rgba(255, 234, 193, 0.2) 50%,
+    transparent 80%
+  );
+  transform: translateX(-120%);
+  transition: transform 650ms ease;
+  pointer-events: none;
+}
+.popular-route-cta:hover {
+  box-shadow: none;
+}
+.popular-route-cta:hover::before {
+  transform: translateX(120%);
+}
+.vs-nav-button,
+.popular-route-nav {
+  border-color: var(--vs-border);
+  box-shadow: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .popular-route-card:hover {
+    transform: translateY(-4px);
+    border-color: var(--vs-gold-light);
+    box-shadow: none;
+  }
+  .popular-route-card:hover .popular-route-img {
+    transform: scale(1.055);
+    filter: saturate(1.16) contrast(1.04);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .popular-route-card,
+  .popular-route-img,
+  .popular-route-cta,
+  .popular-route-cta::before {
+    transition: none;
+    transform: none;
+  }
+  .popular-route-card:hover,
+  .popular-route-card:hover .popular-route-img {
+    transform: none;
+  }
+}
+
+.popular-routes-swiper .swiper-wrapper {
+  align-items: stretch;
+}
+
+.popular-routes-swiper .swiper-slide {
+  height: auto;
+}
+
+/* Taxi listing page — uses existing shared :root variables */
+.vs-taxi-page {
+  background: #f5f7fa;
+  color: var(--vs-text);
+  min-height: 65vh;
+}
+.vs-taxi-container {
+  width: 100%;
+  max-width: var(--vs-container-width);
+  margin-inline: auto;
+  padding-inline: clamp(16px, 3vw, 40px);
+}
+.vs-taxi-route-header,
+.vs-taxi-route-bar,
+.vs-taxi-info-bar {
+  background: white;
+  border-bottom: 1px solid var(--vs-border);
+  padding-block: 16px;
+}
+.vs-taxi-route-summary,
+.vs-taxi-route-bar-inner,
+.vs-taxi-info-bar-inner,
+.vs-taxi-trip-bar,
+.vs-taxi-trip-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+.vs-taxi-trip-facts {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.vs-taxi-trip-facts > span,
+.vs-taxi-trip-facts > div {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border: 1px solid #eee8d9;
+  border-radius: 8px;
+  background: var(--vs-gold-soft);
+  font-size: 13px;
+  font-weight: 600;
+}
+.vs-taxi-trip-facts svg,
+.vs-taxi-features svg {
+  color: var(--vs-gold);
+  flex-shrink: 0;
+}
+.vs-taxi-back,
+.vs-taxi-change-route,
+.vs-taxi-route-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--vs-navy);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.vs-taxi-back:hover,
+.vs-taxi-change-route:hover {
+  color: var(--vs-gold);
+}
+.vs-taxi-layout {
+  display: grid;
+  grid-template-columns: 270px minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+  padding-block: 28px 56px;
+}
+.vs-taxi-filters {
+  min-width: 0;
+  background: white;
+  border: 1px solid var(--vs-border);
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: none;
+}
+.vs-taxi-filter-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 17px 20px;
+  background: var(--vs-navy);
+  color: white;
+}
+.vs-taxi-filter-heading h2 {
+  font-size: 17px;
+  font-weight: 700;
+  margin: 0;
+}
+.vs-taxi-filter-heading button {
+  color: #f4d39a;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.vs-taxi-filters fieldset {
+  min-width: 0;
+  border: 0;
+  border-bottom: 1px solid var(--vs-border);
+  margin: 0;
+  padding: 8px 20px 20px;
+}
+.vs-taxi-filters legend {
+  float: left;
+  width: 100%;
+  padding: 12px 0 10px;
+  font-size: 14px;
+  font-weight: 700;
+}
+.vs-taxi-filters legend + * {
+  clear: both;
+}
+.vs-taxi-filters fieldset > label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+  font-size: 13px;
+  cursor: pointer;
+  color: #475569;
+}
+.vs-taxi-filters input[type="checkbox"] {
+  appearance: auto;
+  width: 16px;
+  height: 16px;
+  accent-color: var(--vs-navy);
+  flex-shrink: 0;
+  cursor: pointer;
+}
+.vs-taxi-filters fieldset > label small {
+  margin-left: auto;
+  color: var(--vs-muted);
+}
+.vs-taxi-filters fieldset > p {
+  font-size: 12px;
+  color: var(--vs-muted);
+  margin-bottom: 10px;
+}
+.vs-taxi-price-inputs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.vs-taxi-price-inputs label {
+  display: grid;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--vs-muted);
+}
+.vs-taxi-price-inputs input,
+.vs-taxi-sort select {
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  border: 1px solid var(--vs-border);
+  border-radius: 8px;
+  padding: 8px 10px;
+  background: white;
+  color: var(--vs-navy);
+  font-size: 13px;
+}
+.vs-taxi-page :is(input, select, button, a, summary):focus-visible {
+  outline: 2px solid var(--vs-gold);
+  outline-offset: 2px;
+}
+.vs-taxi-filters .vs-taxi-invalid {
+  color: #b91c1c;
+  margin-top: 10px;
+}
+.vs-taxi-results {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.vs-taxi-results-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 2px;
+}
+.vs-taxi-results-toolbar h2 {
+  font-size: 21px;
+  font-weight: 700;
+}
+.vs-taxi-results-toolbar p {
+  font-size: 12px;
+  color: var(--vs-muted);
+  margin-top: 3px;
+}
+.vs-taxi-sort {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--vs-muted);
+}
+.vs-taxi-sort select {
+  width: auto;
+  max-width: 100%;
+  cursor: pointer;
+}
+.vs-taxi-card {
+  background: white;
+  border: 1px solid var(--vs-border);
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: none;
+  transition: border-color 0.2s;
+}
+.vs-taxi-card:hover {
+  border-color: var(--vs-gold-light);
+}
+.vs-taxi-card-main {
+  display: grid;
+  grid-template-columns: 170px minmax(0, 1fr) 190px;
+  align-items: start;
+  gap: 20px;
+  padding: 20px;
+}
+.vs-taxi-car-image {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  aspect-ratio: 4/3;
+  overflow: hidden;
+  border-radius: 10px;
+  background: #f2f5f8;
+  color: #94a3b8;
+}
+.vs-taxi-car-image img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.vs-taxi-car-info {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.vs-taxi-type {
+  display: inline-block;
+  color: #926521;
+  background: var(--vs-gold-soft);
+  padding: 4px 9px;
+  border-radius: 5px;
+  font-size: 11px;
+  font-weight: 700;
+  margin-bottom: 7px;
+}
+.vs-taxi-car-info h2,
+.vs-taxi-car-info h3 {
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.vs-taxi-model,
+.vs-taxi-description {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--vs-muted);
+  margin-top: 5px;
+}
+.vs-taxi-features {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin-block: 12px;
+}
+.vs-taxi-features span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+}
+.vs-taxi-price {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  border-left: 1px solid var(--vs-border);
+  padding-left: 16px;
+  text-align: right;
+  min-width: 0;
+}
+.vs-taxi-price strong {
+  font-size: 25px;
+  font-weight: 800;
+  line-height: 1.25;
+  letter-spacing: -0.03em;
+  overflow-wrap: anywhere;
+}
+.vs-taxi-price small {
+  font-size: 11px;
+  color: var(--vs-muted);
+}
+.vs-taxi-discount {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 11px;
+}
+.vs-taxi-discount span {
+  color: #16734b;
+  background: #eaf7ef;
+  padding: 3px 6px;
+  border-radius: 4px;
+  font-weight: 700;
+}
+.vs-taxi-discount del {
+  color: var(--vs-muted);
+}
+.vs-taxi-enquire {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 7px;
+  background: var(--vs-navy);
+  color: white;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  box-shadow: none;
+  transition: background 0.2s;
+}
+.vs-taxi-enquire:hover {
+  background: var(--vs-navy-light);
+}
+.vs-taxi-price .vs-taxi-enquire {
+  width: 100%;
+  margin-top: 9px;
+}
+.vs-taxi-fare-details {
+  border-top: 1px solid #eee8d9;
+  background: var(--vs-gold-soft);
+}
+.vs-taxi-fare-details summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 20px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+.vs-taxi-fare-details summary::-webkit-details-marker {
+  display: none;
+}
+.vs-taxi-fare-details[open] summary > svg {
+  transform: rotate(180deg);
+}
+.vs-taxi-detail-label {
+  color: var(--vs-muted);
+  font-weight: 400;
+}
+.vs-taxi-fare-details dl {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  padding: 12px 20px;
+}
+.vs-taxi-fare-details dl > div {
+  background: white;
+  border: 1px solid #eee8d9;
+  padding: 10px;
+  border-radius: 6px;
+}
+.vs-taxi-fare-details dt {
+  font-size: 11px;
+  color: var(--vs-muted);
+}
+.vs-taxi-fare-details dd {
+  font-size: 13px;
+  font-weight: 600;
+  margin: 4px 0 0;
+}
+.vs-taxi-fare-details > p {
+  padding: 0 20px 14px;
+  font-size: 12px;
+  color: var(--vs-muted);
+}
+.vs-taxi-empty,
+.vs-taxi-loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  text-align: center;
+  padding: 48px 20px;
+  background: white;
+  border: 1px solid var(--vs-border);
+  border-radius: 12px;
+}
+.vs-taxi-empty :is(h1, h2) {
+  font-size: 22px;
+  font-weight: 700;
+}
+.vs-taxi-mobile-filter,
+.vs-taxi-mobile-apply {
+  display: none;
+}
+@media (max-width: 1100px) {
+  .vs-taxi-layout {
+    grid-template-columns: 230px minmax(0, 1fr);
+    gap: 16px;
+  }
+  .vs-taxi-card-main {
+    grid-template-columns: 125px minmax(0, 1fr) 155px;
+    gap: 12px;
+    padding: 16px;
+  }
+}
+@media (max-width: 900px) {
+  .vs-taxi-layout {
+    grid-template-columns: minmax(0, 1fr);
+    padding-block: 18px 36px;
+  }
+  .vs-taxi-mobile-filter {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    background: white;
+    border: 1px solid var(--vs-border);
+    border-radius: 8px;
+    padding: 12px 16px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .vs-taxi-filters {
+    display: none;
+  }
+  .vs-taxi-filters.is-open {
+    display: block;
+  }
+  .vs-taxi-mobile-apply {
+    display: flex;
+    width: calc(100% - 32px);
+    margin: 16px;
+  }
+}
+@media (max-width: 600px) {
+  .vs-taxi-card-main {
+    grid-template-columns: 100px minmax(0, 1fr);
+    gap: 12px;
+    padding: 14px;
+  }
+  .vs-taxi-car-info h2,
+  .vs-taxi-car-info h3 {
+    font-size: 16px;
+  }
+  .vs-taxi-price {
+    grid-column: 1 / -1;
+    border-left: 0;
+    border-top: 1px solid var(--vs-border);
+    padding: 12px 0 0;
+    align-items: flex-start;
+    text-align: left;
+  }
+  .vs-taxi-price strong {
+    font-size: 23px;
+  }
+  .vs-taxi-fare-details dl {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding-inline: 14px;
+  }
+  .vs-taxi-fare-details summary {
+    padding-inline: 14px;
+  }
+  .vs-taxi-trip-facts {
+    gap: 6px;
+  }
+  .vs-taxi-trip-facts > span,
+  .vs-taxi-trip-facts > div {
+    padding: 8px;
+    font-size: 11px;
+  }
+  .vs-taxi-results-toolbar h2 {
+    font-size: 18px;
+  }
+}
+
+/* Journey summary below the existing breadcrumb hero */
+.vs-taxi-journey-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-top: 22px;
+  padding: 16px 22px;
+  background: var(--vs-white);
+  border: 1px solid var(--vs-border);
+  border-radius: 12px;
+}
+.vs-taxi-journey-facts {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+}
+.vs-taxi-journey-facts > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--vs-navy);
+}
+.vs-taxi-journey-facts svg {
+  color: var(--vs-gold);
+  flex-shrink: 0;
+}
+.vs-taxi-journey-bar .vs-taxi-change-route {
+  padding: 9px 13px;
+  border: 1px solid var(--vs-border);
+  border-radius: 8px;
+  background: var(--vs-gold-soft);
+}
+.vs-taxi-journey-bar .vs-taxi-change-route:hover {
+  border-color: var(--vs-gold);
+}
+@media (max-width: 600px) {
+  .vs-taxi-journey-bar {
+    margin-top: 14px;
+    padding: 12px;
+    gap: 12px;
+  }
+  .vs-taxi-journey-facts {
+    gap: 10px 14px;
+  }
+  .vs-taxi-journey-facts > span {
+    font-size: 12px;
+  }
+  .vs-taxi-journey-bar .vs-taxi-change-route {
+    font-size: 12px;
+  }
+}
