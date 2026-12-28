@@ -24,9 +24,9 @@ const quickLinks = [
 const businessHours = "10:00 AM – 6:00 PM";
 
 const policies = [
-  { label: "/", href: "/privacy-policy" },
-  { label: "/", href: "/terms-and-conditions" },
-  { label: "/", href: "/cancellation-policy" },
+  { label: "Privacy Policy", href: "/privacy-policy" },
+  { label: "Terms & Conditions", href: "/terms-and-conditions" },
+  { label: "Cancellation Policy", href: "/cancellation-policy" },
 ];
 
 type FooterLink = { label: string; href: string };
