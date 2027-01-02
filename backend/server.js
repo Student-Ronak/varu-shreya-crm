@@ -63,6 +63,13 @@ const publicTaxiFleetRoute = require("./routes/public/publicTaxiFleetRoute");
 const publicHotelRoute = require("./routes/public/publicHotelRoute");
 const publicWebsiteDetailsRoute = require("./routes/public/publicWebsiteDetailsRoute");
 const publicContactEnquiryRoute = require("./routes/public/publicContactEnquiryRoute");
+const publicFlightRoutes = require("./routes/public/publicFlightRoutes");
+const publicHotelSearchRoute = require("./routes/public/publicHotelSearchRoute");
+const generalEnquiryAdminRoutes = require("./routes/generalEnquiryAdminRoutes");
+const stateMasterRoutes = require("./routes/stateMasterRoutes");
+const cityMasterRoutes = require("./routes/cityMasterRoutes");
+const destinationRoutes = require("./routes/destinationRoutes");
+const hotelEnquiryAdminRoutes = require("./routes/hotelEnquiryAdminRoutes");
 // Other CRM routes will be added later.
 
 // ====================================
@@ -189,6 +196,9 @@ app.use("/api/public/taxi-fleet", publicTaxiFleetRoute);
 app.use("/api/public/hotels", publicHotelRoute);
 app.use("/api/public/website-details", publicWebsiteDetailsRoute);
 app.use("/api/public/contact-enquiries", publicContactEnquiryRoute);
+app.use("/api/public/flights", publicFlightRoutes);
+app.use("/api/public/hotel-search", publicHotelSearchRoute);
+
 // ====================================
 // ADMIN AUTH ROUTES
 // ====================================
@@ -222,6 +232,11 @@ app.use("/api/testimonials", testimonialRoutes);
 app.use("/api/amenities", amenityRoutes);
 app.use("/api/website-details", websiteDetailsRoutes);
 app.use("/api/package-enquiries", packageEnquiryAdminRoutes);
+app.use("/api/general-enquiries", generalEnquiryAdminRoutes);
+app.use("/api/state-master", stateMasterRoutes);
+app.use("/api/city-master", cityMasterRoutes);
+app.use("/api/destinations", destinationRoutes);
+app.use("/api/hotel-enquiries", hotelEnquiryAdminRoutes);
 // ====================================
 // FUTURE PUBLIC WEBSITE ROUTES
 // ====================================

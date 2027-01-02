@@ -21,6 +21,7 @@ const links = [
   { label: "Packages", href: "/packages" },
   { label: "Taxi Booking", href: "/cabs" },
   { label: "Hotels", href: "/hotels" },
+  { label: "Flights", href: "/flights" },
   { label: "Blogs", href: "/blogs" },
   { label: "Contact", href: "/contact" },
 ];

@@ -1,0 +1,16 @@
+"use strict";
+const router=require("express").Router();
+const auth=require("../middleware/authMiddleware");
+const {authorizeModule}=require("../middleware/permissionMiddleware");
+const upload=require("../middleware/destinationUpload");
+const c=require("../controllers/destinationController");
+router.use(auth);
+router.use(authorizeModule("destinations","can_view"));
+router.get("/",c.list);
+router.get("/states",c.states);
+router.get("/:id",c.getOne);
+router.post("/",authorizeModule("destinations","can_add"),upload,c.create);
+router.put("/:id",authorizeModule("destinations","can_edit"),upload,c.update);
+router.patch("/:id/status",authorizeModule("destinations","can_status"),c.status);
+router.patch("/:id/featured",authorizeModule("destinations","can_status"),c.featured);
+module.exports=router;

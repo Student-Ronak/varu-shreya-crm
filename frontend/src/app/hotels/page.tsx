@@ -341,7 +341,12 @@ function HotelRow({
             <Stars rating={hotel.star_rating} />
           </div>
           <h3 className="mt-2 text-[20px] font-bold leading-tight text-[#102c47]">
-            {hotel.hotel_name}
+            <Link
+              href={`/hotels/${encodeURIComponent(hotel.slug)}`}
+              className="hover:text-[#b98534]"
+            >
+              {hotel.hotel_name}
+            </Link>
           </h3>
           {locationOf(hotel) && (
             <p className="mt-2 flex items-start gap-1.5 text-[12px] leading-5 text-slate-600">
@@ -393,6 +398,12 @@ function HotelRow({
           >
             <MessageCircle size={15} /> Enquire Now
           </a>
+          <Link
+            href={`/hotels/${encodeURIComponent(hotel.slug)}`}
+            className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-md border border-[#c6a35d] px-3 py-2 text-[12px] font-semibold text-[#102c47] hover:bg-[#fff6e3]"
+          >
+            View Hotel <ChevronRight size={15} />
+          </Link>
           <button
             type="button"
             aria-expanded={open}
@@ -617,6 +628,31 @@ export default function HotelsPage() {
         </div>
       </section>
       <section className="mx-auto w-full max-w-[1440px] px-4 py-6 sm:px-6 lg:px-10 lg:py-8">
+        {/* Online hotel search — opens the existing search page. */}
+        <div className="mb-5 flex flex-col gap-4 rounded-xl border border-[#dfe5eb] bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-5 lg:mb-6">
+          <div className="flex min-w-0 items-center gap-4">
+            <div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-[#f8f1df] text-[#a6802b]">
+              <Search size={23} aria-hidden="true" />
+            </div>
+            <div>
+              <h2 className="text-lg font-bold tracking-tight text-[#102c47] sm:text-xl">
+                Search Hotels Online
+              </h2>
+              <p className="mt-1 text-sm leading-5 text-slate-500">
+                Explore more hotels, compare indicative rates and enquire about
+                your stay.
+              </p>
+            </div>
+          </div>
+          <Link
+            href="/hotel-search"
+            className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-lg bg-[#102c47] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#1d4568] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#a6802b]"
+          >
+            <Search size={17} aria-hidden="true" />
+            Search Online
+            <ChevronRight size={16} aria-hidden="true" />
+          </Link>
+        </div>
         <div className="grid items-start gap-5 lg:grid-cols-[245px_minmax(0,1fr)] xl:grid-cols-[265px_minmax(0,1fr)] xl:gap-6">
           <aside className="overflow-hidden rounded-xl border border-[#e0e6ec] bg-white lg:sticky lg:top-[100px] lg:max-h-[calc(100dvh-120px)] lg:overflow-y-auto">
             <div className="flex min-h-[55px] items-center justify-between gap-2 bg-[#102c47] px-5 text-white">
